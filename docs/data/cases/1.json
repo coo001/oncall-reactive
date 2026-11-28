@@ -1,0 +1,8 @@
+{
+  "note": "manual wiring test, not a model diagnosis",
+  "patient": "0x3452aD797be89f17111FE080244d1f86315d1921",
+  "debtWei": "12702900000000000",
+  "code": "LOW_RESERVES",
+  "action": "TOP_UP",
+  "amountWei": "50000000000000000"
+}

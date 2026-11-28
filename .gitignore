@@ -1,0 +1,19 @@
+# build output
+contracts/out/
+contracts/cache/
+# forge broadcast files hold full transactions and local paths; addresses live in contracts/deployments/
+contracts/broadcast/
+contracts/rehearsal/
+node_modules/
+# secrets: never commit
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+keystore/
+keystores/
+*.keystore
+*password*
+*.pw
+.DS_Store

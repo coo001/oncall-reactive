@@ -1,0 +1,464 @@
+{
+  "schema": "oncall.evidence.v1",
+  "createdAt": "2026-11-28T12:16:29.173Z",
+  "case": {
+    "id": 2,
+    "chainId": 11155111,
+    "board": "0x1b0a09Fc53cE2b8Ae0839191B6435D72454E4eA5",
+    "patient": "0x3452ad797be89f17111fe080244d1f86315d1921",
+    "pings": 8,
+    "pongs": 6,
+    "openedTx": "0x1a930920280ab61a36615d748410b131327c80347aeb380a909c7e93b6cb2ea8"
+  },
+  "mcp": {
+    "url": "https://mcp.rnk.dev/mcp",
+    "network": "lasna",
+    "calls": [
+      {
+        "tool": "get_rc_health",
+        "arguments": {
+          "rc": "0x3452ad797be89f17111fe080244d1f86315d1921",
+          "network": "lasna"
+        },
+        "calledAt": "2026-11-28T12:16:19.403Z",
+        "ok": true,
+        "result": {
+          "tool": "get_rc_health",
+          "network": "lasna",
+          "verdict": "IN_DEBT_BLOCKED",
+          "confidence": "proven",
+          "summary": "0x3452aD797be89f17111FE080244d1f86315d1921 owes 0.0127029 REACT on the Omni system contract: reactions are blocked and its subscriptions are inactive.",
+          "findings": [
+            {
+              "stage": "funding",
+              "verdict": "IN_DEBT_BLOCKED",
+              "confidence": "proven",
+              "summary": "Omni: debt 0.0127029 REACT, reserves 0 REACT. Legacy proxy: debt 0 REACT, reserves 0 REACT. Contract balance 0.0047755 REACT (not counted as funding unless the contract implements pay()).",
+              "evidence": [
+                {
+                  "kind": "eth_call",
+                  "ref": "0x8888888888888888888888888888888888888888",
+                  "note": "debt(address), reserves(address) on the Omni system contract"
+                },
+                {
+                  "kind": "eth_call",
+                  "ref": "0x0000000000000000000000000000000000ffffff",
+                  "note": "debts(address), reserves(address) on the legacy proxy; eth_getBalance on the contract"
+                }
+              ]
+            },
+            {
+              "stage": "funding",
+              "verdict": "PAYMENT_EVENTS",
+              "confidence": "proven",
+              "summary": "Last 20000 blocks: 2 PaymentFailure, last BlacklistContract 9455068, last WhitelistContract 9453519.",
+              "evidence": [
+                {
+                  "kind": "BlacklistContract",
+                  "ref": "0x537a42d8619964a8911462c0e3a0d592586057b5ac3641cadc6a4188f01bd1f1",
+                  "note": "block 9455068",
+                  "url": "https://lasna.reactscan.net/tx/0x537a42d8619964a8911462c0e3a0d592586057b5ac3641cadc6a4188f01bd1f1"
+                },
+                {
+                  "kind": "WhitelistContract",
+                  "ref": "0xf63cbcd5c9db43a44c5ded6a2a08b2e25100c0552031fcbec2f157d56252c22e",
+                  "note": "block 9453519",
+                  "url": "https://lasna.reactscan.net/tx/0xf63cbcd5c9db43a44c5ded6a2a08b2e25100c0552031fcbec2f157d56252c22e"
+                },
+                {
+                  "kind": "PaymentFailure",
+                  "ref": "0x5e77a49a3749721ff5519484ec9e8d5419538f09b55b2d306594f0ee63957e4a",
+                  "note": "block 9452958",
+                  "url": "https://lasna.reactscan.net/tx/0x5e77a49a3749721ff5519484ec9e8d5419538f09b55b2d306594f0ee63957e4a"
+                },
+                {
+                  "kind": "PaymentFailure",
+                  "ref": "0x537a42d8619964a8911462c0e3a0d592586057b5ac3641cadc6a4188f01bd1f1",
+                  "note": "block 9455068",
+                  "url": "https://lasna.reactscan.net/tx/0x537a42d8619964a8911462c0e3a0d592586057b5ac3641cadc6a4188f01bd1f1"
+                }
+              ]
+            }
+          ],
+          "fix": [
+            "Omni debt: 0.0127029 REACT (12702900000000000 wei). Minimum deposit to clear it is 0.0127029 REACT; a deposit below the debt only reduces it and the contract stays blocked. Suggested: 0.1727029 REACT (debt plus 10 reactions at about 0.016 REACT each): cast send 0x8888888888888888888888888888888888888888 \"depositTo(address)\" 0x3452aD797be89f17111FE080244d1f86315d1921 --value 172702900000000000 --rpc-url https://lasna-rpc.rnk.dev/",
+            "A deposit clears debt first; subscriptions re-activate once all debt is zero."
+          ],
+          "limits": [],
+          "data": {
+            "account": {
+              "debt": "12702900000000000",
+              "reserves": "0",
+              "legacyDebt": "0",
+              "legacyReserves": "0",
+              "balance": "4775500000000000"
+            },
+            "subscriptions": {
+              "total": 1,
+              "active": 0
+            },
+            "feeModel": {
+              "perReaction": "0.016 REACT",
+              "cushion": "0.16 REACT",
+              "assumedReactGas": "60000",
+              "extraGas": "100000",
+              "coeffPer1000": "1000",
+              "feeParamsLive": true
+            },
+            "revertRate": {
+              "reverts": 0,
+              "windowBlocks": 20001,
+              "perHour": 0,
+              "flagAbovePerHour": 6
+            },
+            "rpcRequests": 15
+          }
+        }
+      },
+      {
+        "tool": "list_subscriptions",
+        "arguments": {
+          "rc": "0x3452ad797be89f17111fe080244d1f86315d1921",
+          "network": "lasna"
+        },
+        "calledAt": "2026-11-28T12:16:21.525Z",
+        "ok": true,
+        "result": {
+          "tool": "list_subscriptions",
+          "network": "lasna",
+          "verdict": "SUBSCRIPTION_INACTIVE_DEBT",
+          "confidence": "proven",
+          "summary": "1 subscription(s), all inactive.",
+          "findings": [
+            {
+              "stage": "subscription",
+              "verdict": "SUBSCRIPTION_INACTIVE_DEBT",
+              "confidence": "proven",
+              "summary": "1 filter(s) include this contract: 0 active, 1 inactive.",
+              "evidence": [
+                {
+                  "kind": "rnk_getFilters",
+                  "ref": "0xbe596b8b3f90d7f40cc369e8a83e9c5e",
+                  "note": "INACTIVE: {\"chain\":\"Ethereum Sepolia (11155111)\",\"contract\":\"0xd2b11Da79959bd70F255f5194ceFeb2BD15373eF\",\"topic0\":\"0x55c5abc0e08371271c19ba299c1e8ed0f7448d6335c7f1001d2eda714d9531fb\",\"topic1\":\"any\",\"topic2\":\"any\",\"topic3\":\"any\"}"
+                }
+              ]
+            }
+          ],
+          "fix": [
+            "All subscriptions are inactive, which happens when the contract goes into debt. Run get_rc_health and deposit with depositTo(address) on 0x8888…8888 (on the legacy proxy 0x…ffffff if get_rc_health shows legacy debt)."
+          ],
+          "limits": [],
+          "data": {
+            "filtersVersion": 17202,
+            "totalFilters": 8420,
+            "subscriptions": [
+              {
+                "filterId": "0xbe596b8b3f90d7f40cc369e8a83e9c5e",
+                "active": false,
+                "chain": "Ethereum Sepolia (11155111)",
+                "contract": "0xd2b11Da79959bd70F255f5194ceFeb2BD15373eF",
+                "topic0": "0x55c5abc0e08371271c19ba299c1e8ed0f7448d6335c7f1001d2eda714d9531fb",
+                "topic1": "any",
+                "topic2": "any",
+                "topic3": "any"
+              }
+            ],
+            "subscriptionsTotal": 1,
+            "subscriptionsTruncated": false,
+            "history": [
+              {
+                "kind": "Subscribe",
+                "block": 9452686,
+                "tx": "0x7a0cfea5dffe6e08475ae88bcf3203713bc5cafd768d7c711fb8fdd7f4b4600a",
+                "filterId": "0xbe596b8b3f90d7f40cc369e8a83e9c5e"
+              }
+            ],
+            "historyTotal": 1,
+            "historyTruncated": false,
+            "rpcRequests": 9
+          }
+        }
+      },
+      {
+        "tool": "trace_origin_event",
+        "arguments": {
+          "originChainId": 11155111,
+          "txHash": "0x433029badeb8c8859be234220bade1646e31d8570b905f32da4de7403ca95ec8",
+          "rc": "0x3452ad797be89f17111fe080244d1f86315d1921",
+          "network": "lasna"
+        },
+        "calledAt": "2026-11-28T12:16:23.195Z",
+        "ok": true,
+        "result": {
+          "tool": "trace_origin_event",
+          "network": "lasna",
+          "verdict": "SEQUENCED_NOT_REACTED",
+          "confidence": "cannot_prove",
+          "summary": "The log was carried for reaction, but no reaction receipt exists for it: it was dropped by a block budget (count, bytes, gas, or a log above ~55 KB). Drops are visible only in node metrics.",
+          "findings": [
+            {
+              "stage": "sequencing",
+              "verdict": "SEQUENCED_CARRIED",
+              "confidence": "proven",
+              "summary": "Origin block 12229964 was processed in Reactive block 9455111; the log was carried for reaction (it matched an active subscriber then).",
+              "evidence": [
+                {
+                  "kind": "rnk_getBlockSequences",
+                  "ref": "9455111",
+                  "note": "row with the origin tx and log index"
+                }
+              ]
+            },
+            {
+              "stage": "filter",
+              "verdict": "SUBSCRIPTION_INACTIVE_DEBT",
+              "confidence": "proven",
+              "summary": "Now: 1 filter match(es) for the origin log(s), 0 active.",
+              "evidence": [
+                {
+                  "kind": "filter",
+                  "ref": "0xbe596b8b3f90d7f40cc369e8a83e9c5e",
+                  "note": "log 156: INACTIVE {\"chain\":\"Ethereum Sepolia (11155111)\",\"contract\":\"0xd2b11Da79959bd70F255f5194ceFeb2BD15373eF\",\"topic0\":\"0x55c5abc0e08371271c19ba299c1e8ed0f7448d6335c7f1001d2eda714d9531fb\",\"topic1\":\"any\",\"topic2\":\"any\",\"topic3\":\"any\"}"
+                }
+              ]
+            },
+            {
+              "stage": "reaction",
+              "verdict": "SEQUENCED_NOT_REACTED",
+              "confidence": "cannot_prove",
+              "summary": "The log was carried for reaction, but no reaction receipt exists for it: it was dropped by a block budget (count, bytes, gas, or a log above ~55 KB). Drops are visible only in node metrics.",
+              "evidence": [
+                {
+                  "kind": "origin receipt",
+                  "chainId": 11155111,
+                  "ref": "0x433029badeb8c8859be234220bade1646e31d8570b905f32da4de7403ca95ec8",
+                  "note": "block 12229964, status 0x1, 1 log(s)",
+                  "url": "https://sepolia.etherscan.io/tx/0x433029badeb8c8859be234220bade1646e31d8570b905f32da4de7403ca95ec8"
+                }
+              ]
+            }
+          ],
+          "fix": [
+            "The matching subscription is inactive now, which happens when the contract is in debt. Run get_rc_health and deposit with depositTo(address)."
+          ],
+          "limits": [
+            "1 reaction(s) to this log belong to other contracts."
+          ],
+          "data": {
+            "originLogs": {
+              "items": [
+                {
+                  "logIndex": 156,
+                  "address": "0xd2b11Da79959bd70F255f5194ceFeb2BD15373eF",
+                  "topic0": "0x55c5abc0e08371271c19ba299c1e8ed0f7448d6335c7f1001d2eda714d9531fb",
+                  "topics": 3
+                }
+              ],
+              "total": 1,
+              "truncated": false
+            },
+            "processedInBlock": 9455111,
+            "rpcRequests": 67
+          }
+        }
+      }
+    ]
+  },
+  "engine": {
+    "kind": "llm",
+    "model": "gemini-3.5-flash-lite",
+    "modelReported": "gemini-3.5-flash-lite",
+    "endpointHost": "generativelanguage.googleapis.com",
+    "promptSha256": "0xaa96d2d97c9257d3949cd8fd60aad090b313374ac83eeb7076b4a752e551edc1",
+    "systemPromptSha256": "0x1d310f49add89b374042e82043e79184ad69a87ba6b62df674e4f41388a7e438",
+    "systemPrompt": "You are the on-call diagnostician for a stalled Reactive Network contract (\"the patient\").\nYou are given the output of Reactive MCP diagnostic tools for one open case. Decide ONE treatment:\n- \"TOP_UP\": only when the MCP output shows the patient stopped because it cannot pay (debt > 0, or a funding\n  finding such as low reserves). Choose amountWei (wei of REACT): enough to clear the debt plus a few reactions,\n  normally limits.defaultTopUpWei, never above limits.perCaseCapWei.\n- \"PAGE_HUMAN\": for every other cause (wrong subscription or topic, reverting react(), destination problem,\n  anything unclear or unproven). Money cannot fix those. amountWei must be \"0\".\n\"code\" must be the MCP verdict code that best names the cause; it must be one of the codes present in the MCP output.\n\"evidenceSummary\": two or three sentences that cite the tool names, verdicts and numbers you relied on.\nAnswer with JSON only: {\"code\": string, \"action\": \"TOP_UP\" | \"PAGE_HUMAN\", \"amountWei\": string, \"evidenceSummary\": string}",
+    "responseSchema": {
+      "type": "object",
+      "required": [
+        "code",
+        "action",
+        "amountWei",
+        "evidenceSummary"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "IN_DEBT_BLOCKED",
+            "PAYMENT_EVENTS",
+            "SUBSCRIPTION_INACTIVE_DEBT",
+            "SEQUENCED_NOT_REACTED",
+            "SEQUENCED_CARRIED"
+          ]
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "TOP_UP",
+            "PAGE_HUMAN"
+          ]
+        },
+        "amountWei": {
+          "type": "string",
+          "description": "decimal integer, wei"
+        },
+        "evidenceSummary": {
+          "type": "string"
+        }
+      }
+    },
+    "input": {
+      "case": {
+        "id": 2,
+        "patient": "0x3452ad797be89f17111fe080244d1f86315d1921",
+        "pingsSeen": 8,
+        "pongsSeen": 6,
+        "openedAt": 1795868172
+      },
+      "limits": {
+        "perCaseCapWei": "100000000000000000",
+        "defaultTopUpWei": "50000000000000000"
+      },
+      "mcp": [
+        {
+          "tool": "get_rc_health",
+          "verdict": "IN_DEBT_BLOCKED",
+          "confidence": "proven",
+          "summary": "0x3452aD797be89f17111FE080244d1f86315d1921 owes 0.0127029 REACT on the Omni system contract: reactions are blocked and its subscriptions are inactive.",
+          "findings": [
+            {
+              "stage": "funding",
+              "verdict": "IN_DEBT_BLOCKED",
+              "confidence": "proven",
+              "summary": "Omni: debt 0.0127029 REACT, reserves 0 REACT. Legacy proxy: debt 0 REACT, reserves 0 REACT. Contract balance 0.0047755 REACT (not counted as funding unless the contract implements pay())."
+            },
+            {
+              "stage": "funding",
+              "verdict": "PAYMENT_EVENTS",
+              "confidence": "proven",
+              "summary": "Last 20000 blocks: 2 PaymentFailure, last BlacklistContract 9455068, last WhitelistContract 9453519."
+            }
+          ],
+          "fix": [
+            "Omni debt: 0.0127029 REACT (12702900000000000 wei). Minimum deposit to clear it is 0.0127029 REACT; a deposit below the debt only reduces it and the contract stays blocked. Suggested: 0.1727029 REACT (debt plus 10 reactions at about 0.016 REACT each): cast send 0x8888888888888888888888888888888888888888 \"depositTo(address)\" 0x3452aD797be89f17111FE080244d1f86315d1921 --value 172702900000000000 --rpc-url https://lasna-rpc.rnk.dev/",
+            "A deposit clears debt first; subscriptions re-activate once all debt is zero."
+          ],
+          "limits": [],
+          "account": {
+            "debt": "12702900000000000",
+            "reserves": "0",
+            "legacyDebt": "0",
+            "legacyReserves": "0",
+            "balance": "4775500000000000"
+          },
+          "subscriptions": {
+            "total": 1,
+            "active": 0
+          }
+        },
+        {
+          "tool": "list_subscriptions",
+          "verdict": "SUBSCRIPTION_INACTIVE_DEBT",
+          "confidence": "proven",
+          "summary": "1 subscription(s), all inactive.",
+          "findings": [
+            {
+              "stage": "subscription",
+              "verdict": "SUBSCRIPTION_INACTIVE_DEBT",
+              "confidence": "proven",
+              "summary": "1 filter(s) include this contract: 0 active, 1 inactive."
+            }
+          ],
+          "fix": [
+            "All subscriptions are inactive, which happens when the contract goes into debt. Run get_rc_health and deposit with depositTo(address) on 0x8888…8888 (on the legacy proxy 0x…ffffff if get_rc_health shows legacy debt)."
+          ],
+          "limits": [],
+          "subscriptions": [
+            {
+              "filterId": "0xbe596b8b3f90d7f40cc369e8a83e9c5e",
+              "active": false,
+              "chain": "Ethereum Sepolia (11155111)",
+              "contract": "0xd2b11Da79959bd70F255f5194ceFeb2BD15373eF",
+              "topic0": "0x55c5abc0e08371271c19ba299c1e8ed0f7448d6335c7f1001d2eda714d9531fb",
+              "topic1": "any",
+              "topic2": "any",
+              "topic3": "any"
+            }
+          ]
+        },
+        {
+          "tool": "trace_origin_event",
+          "verdict": "SEQUENCED_NOT_REACTED",
+          "confidence": "cannot_prove",
+          "summary": "The log was carried for reaction, but no reaction receipt exists for it: it was dropped by a block budget (count, bytes, gas, or a log above ~55 KB). Drops are visible only in node metrics.",
+          "findings": [
+            {
+              "stage": "sequencing",
+              "verdict": "SEQUENCED_CARRIED",
+              "confidence": "proven",
+              "summary": "Origin block 12229964 was processed in Reactive block 9455111; the log was carried for reaction (it matched an active subscriber then)."
+            },
+            {
+              "stage": "filter",
+              "verdict": "SUBSCRIPTION_INACTIVE_DEBT",
+              "confidence": "proven",
+              "summary": "Now: 1 filter match(es) for the origin log(s), 0 active."
+            },
+            {
+              "stage": "reaction",
+              "verdict": "SEQUENCED_NOT_REACTED",
+              "confidence": "cannot_prove",
+              "summary": "The log was carried for reaction, but no reaction receipt exists for it: it was dropped by a block budget (count, bytes, gas, or a log above ~55 KB). Drops are visible only in node metrics."
+            }
+          ],
+          "fix": [
+            "The matching subscription is inactive now, which happens when the contract is in debt. Run get_rc_health and deposit with depositTo(address)."
+          ],
+          "limits": [
+            "1 reaction(s) to this log belong to other contracts."
+          ]
+        }
+      ]
+    },
+    "rawOutput": "{\n  \"code\": \"IN_DEBT_BLOCKED\",\n  \"action\": \"TOP_UP\",\n  \"amountWei\": \"50000000000000000\",\n  \"evidenceSummary\": \"The get_rc_health tool reported a proven verdict of IN_DEBT_BLOCKED with an Omni debt of 12702900000000000 wei and zero reserves, causing subscriptions to become inactive. Consequently, a TOP_UP action of 0.05 REACT is authorized to clear the debt and restore normal reaction processing.\"\n}",
+    "usage": {
+      "completion_tokens": 138,
+      "prompt_tokens": 1549,
+      "total_tokens": 1687
+    },
+    "attempts": [
+      {
+        "model": "gemini-3.5-flash-lite",
+        "ok": true
+      }
+    ]
+  },
+  "verdict": {
+    "proposed": {
+      "code": "IN_DEBT_BLOCKED",
+      "action": "TOP_UP",
+      "amountWei": "50000000000000000",
+      "evidenceSummary": "The get_rc_health tool reported a proven verdict of IN_DEBT_BLOCKED with an Omni debt of 12702900000000000 wei and zero reserves, causing subscriptions to become inactive. Consequently, a TOP_UP action of 0.05 REACT is authorized to clear the debt and restore normal reaction processing."
+    },
+    "allowedCodes": [
+      "IN_DEBT_BLOCKED",
+      "PAYMENT_EVENTS",
+      "SUBSCRIPTION_INACTIVE_DEBT",
+      "SEQUENCED_NOT_REACTED",
+      "SEQUENCED_CARRIED"
+    ],
+    "fundingFindingInMcp": true,
+    "final": {
+      "code": "IN_DEBT_BLOCKED",
+      "action": "TOP_UP",
+      "amountWei": "50000000000000000",
+      "guard": "ok"
+    },
+    "ruleTableWouldSay": {
+      "code": "SUBSCRIPTION_INACTIVE_DEBT",
+      "action": "PAGE_HUMAN",
+      "amountWei": "0",
+      "sameAction": false
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "builtAt": "2026-11-28T23:26:49.639Z",
+  "cases": [
+    {
+      "id": 1,
+      "evidence": "cases/1.json",
+      "receipt": null,
+      "agentLog": null
+    },
+    {
+      "id": 2,
+      "evidence": "cases/2.json",
+      "receipt": "cases/2.receipt.json",
+      "agentLog": "cases/agent_case2.log"
+    }
+  ]
+}

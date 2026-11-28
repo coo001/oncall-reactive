@@ -1,0 +1,13 @@
+{
+  "_comment": "topic0 values, generated with: cast sig-event '<signature>'",
+  "0x55c5abc0e08371271c19ba299c1e8ed0f7448d6335c7f1001d2eda714d9531fb": "Ping",
+  "0x081bbd52cad159838c36d4459a06624c40b24414b06f3ddb11759ae37ca57694": "Pong",
+  "0x9593ad453d7aa5ed191cb2954ee5f3217232f6b4b34a34faa8bf0c8bd8b610cb": "CaseOpened",
+  "0xd793f7a25c08c482aef0598c994cff6dc4256f9f632b9d5323e0c70261ab87b9": "Prescription",
+  "0x51ca60f40b7b1e082cca17f4b11ee44eca561dd2c63ad835e65ef410c3ebd564": "RxRefused",
+  "0x5b0d391e58300429bf0cde597b3e2abae318db808f5160cef05c06bf75b3ef52": "Outcome",
+  "0x22cd48cd8b2d70e4e00a871ea62221e3de8e637629bde6b0bcd0a7d7199b5e88": "CaseClosed",
+  "0x666621ec4d36ef59a6477b7d433e69773e9ff92c59fba306b141b50fbe23cabe": "Verdict",
+  "0xff57246fa36d15946d4e94815ceb4a7b8b25a629651390b2138ff9ff406178c3": "Watching",
+  "0xef94dbc611c4b95bf4b8ba34b413972180c2faf26fbb480befacedd83e07b133": "CallbackRequest"
+}

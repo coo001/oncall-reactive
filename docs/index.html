@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OnCall case board</title>
+<meta name="description" content="Every case the OnCall watchdog opened on testnet: the timeline on both chains, the model's decision and the transactions behind it.">
+<style>
+:root{--paper:#f5f4ef;--card:#fffefb;--ink:#15171c;--mute:#646a75;--line:#dcd9cf;--sep:#1f4fd8;--las:#7a3fc4;--ok:#17794a;--warn:#b4530a;--bad:#b3261e;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:inherit;text-decoration-color:#b9b5a8;text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--sep);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 24px 64px}
+header{display:grid;grid-template-columns:1fr auto;gap:16px 32px;align-items:end;border-bottom:2px solid var(--ink);padding-bottom:18px}
+h1{font-size:30px;line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}
+h1 small{font-size:15px;font-weight:500;color:var(--mute);letter-spacing:0;margin-left:10px}
+.lede{margin:0;max-width:66ch;color:#333842}
+.links{display:flex;gap:16px;font-size:14px;white-space:nowrap}
+h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:34px 0 10px;font-weight:600}
+.mono{font-family:var(--mono);font-size:13px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:3px;border:1px solid currentColor;white-space:nowrap}
+.sep{color:var(--sep)}.las{color:var(--las)}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.mute{color:var(--mute)}
+table{border-collapse:collapse;width:100%}
+th{font-size:12px;text-align:left;color:var(--mute);font-weight:600;padding:6px 10px 6px 0;border-bottom:1px solid var(--line)}
+td{padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.addr td:first-child{width:38%}
+.cases{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.case{all:unset;display:block;cursor:pointer;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);padding:14px 16px;border-radius:4px}
+.case[aria-pressed="true"]{border-color:var(--ink);border-left-color:var(--ink)}
+.case .n{font-size:20px;font-weight:700}
+.case dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0 0;font-size:14px}
+.case dt{color:var(--mute)}.case dd{margin:0}
+.detail{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;margin-top:6px}
+@media(max-width:900px){.detail{grid-template-columns:1fr}header{grid-template-columns:1fr}.links{flex-wrap:wrap}}
+.tl{display:grid;grid-template-columns:74px 1fr 1fr;border-top:1px solid var(--line)}
+.tl>div{padding:8px 10px 8px 0;border-bottom:1px solid var(--line);min-width:0}
+.tl .h{font-size:12px;font-weight:600;color:var(--mute)}
+.tl .t{font-family:var(--mono);font-size:12.5px;color:var(--mute)}
+.ev{border-left:3px solid;padding-left:10px}
+.ev b{display:block;font-size:14px}
+.ev span{display:block;font-size:13px;color:#3d424c;overflow-wrap:anywhere}
+.ev a{font-family:var(--mono);font-size:12.5px}
+.ev.sep{border-color:var(--sep)}.ev.las{border-color:var(--las)}
+.ev.sep b,.ev.las b{color:var(--ink)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:14px 16px;margin-bottom:12px}
+.box h3{margin:0 0 8px;font-size:15px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:14px;margin:0}
+.kv dt{color:var(--mute)}.kv dd{margin:0;overflow-wrap:anywhere}
+pre{margin:8px 0 0;background:#14161b;color:#e8e6df;padding:12px 14px;border-radius:4px;font:12.5px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:22px 1fr;gap:8px;padding:5px 0;font-size:14px}
+.steps li::before{content:counter(s);font:600 12px var(--mono);color:var(--mute);padding-top:2px}
+button.act{font:inherit;font-size:13px;font-weight:600;background:var(--ink);color:var(--paper);border:0;border-radius:3px;padding:6px 12px;cursor:pointer}
+button.act[disabled]{opacity:.5;cursor:default}
+details{margin-top:8px}summary{cursor:pointer;font-size:14px;font-weight:600}
+.small{font-size:13px;color:var(--mute)}
+footer{margin-top:40px;border-top:1px solid var(--line);padding-top:14px;font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>OnCall <small>case board</small></h1>
+    <p class="lede">A watchdog reactive contract notices that another reactive contract went silent. An agent asks the Reactive MCP tools why, a model picks a treatment, and the watchdog enforces it inside hard limits. This page reads the recorded cases and lets you check them against the chain.</p>
+  </div>
+  <nav class="links" id="links"></nav>
+</header>
+
+<h2>Contracts</h2>
+<table class="addr" id="addr"></table>
+
+<h2>Cases</h2>
+<div class="cases" id="cases"></div>
+
+<div id="detail"></div>
+
+<details id="alllog"><summary>Every collected event, in time order</summary><div id="allrows"></div></details>
+
+<footer id="foot"></footer>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

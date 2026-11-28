@@ -1,0 +1,8 @@
+2026-11-28T12:09:57.187Z watching CaseBoard 0x1b0a09Fc53cE2b8Ae0839191B6435D72454E4eA5 from block 12229952; MCP https://mcp.rnk.dev/mcp; engine llm gemini-3.5-flash-lite then gemini-3.5-flash (rule table if it fails)
+2026-11-28T12:16:16.606Z case 2 opened for patient 0x3452ad797be89f17111fe080244d1f86315d1921 (pings 8, pongs 6); asking Reactive MCP
+2026-11-28T12:16:29.173Z   MCP get_rc_health: IN_DEBT_BLOCKED (proven)
+2026-11-28T12:16:29.173Z   MCP list_subscriptions: SUBSCRIPTION_INACTIVE_DEBT (proven)
+2026-11-28T12:16:29.173Z   MCP trace_origin_event: SEQUENCED_NOT_REACTED (cannot_prove)
+2026-11-28T12:16:30.529Z   model gemini-3.5-flash-lite: answered (1 call)
+2026-11-28T12:16:30.567Z case 2: llm says TOP_UP IN_DEBT_BLOCKED amount 50000000000000000 (guard: ok); evidence 0x1ed1b99fbdb60c7a2fbad1ea63ccbf462949b452bbf341c2db18a87cf826a84d
+2026-11-28T12:16:37.952Z case 2: prescription posted, tx 0x2ee57d8f368d167cf41caaa11ef5b9b7dc512b5789dd10cb624e280c7348ca31
