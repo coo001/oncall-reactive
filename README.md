@@ -164,10 +164,13 @@ The dashboard does the first two steps in the browser (the "Read cases(2) from S
 
 On the explorers, using the table above:
 
-- Step 4 on Etherscan, Logs tab: the `Prescription` event of CaseBoard. `caseId` is 2, `code` is the bytes32 form
-  of `IN_DEBT_BLOCKED`, `action` 1 is TOP_UP (3 is PAGE_HUMAN), `amount` is in wei, `evidenceHash` is the file hash.
-- Step 5 on Reactscan: the reaction of WatchdogRC to that event. Its `Verdict` log carries status 2 and the reason
-  `TOPPED_UP`; the same transaction pays the system contract `0x8888…8888` for the patient.
+- Step 4 on Etherscan, Logs tab: the `Prescription` event of CaseBoard. The contracts are not verified on
+  Etherscan, so the fields show as raw words: topic 1 is the case id (2), topic 2 the patient, then in the data
+  `code` (the bytes of `IN_DEBT_BLOCKED`), `action` (1 = TOP_UP, 3 = PAGE_HUMAN), `amount` in wei,
+  `evidenceHash` (`1ed1b99f…a84d`, the file hash) and `deadline`.
+- Step 5 on Reactscan: a `trigger(contract_, log_)` transaction to the system contract `0x8888…8888`, where
+  `contract_` is WatchdogRC and `log_` is that Sepolia Prescription log. This is the reactive contract's `react()`
+  running. Its `Verdict` log carries status 2 and the reason `TOPPED_UP`.
 - Steps 3, 6 and 9 on Etherscan are callbacks delivered by the Sepolia callback proxy
   `0xAa14d9Cd0f788Ca23d11805986C1d8bd035D23b4` (`CaseOpened`, `Outcome`, `CaseClosed`).
 - Status values: 1 open, 2 treated, 3 human needed, 4 recovered. Refusal and escalation reasons are listed in
