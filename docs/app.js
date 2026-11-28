@@ -2,7 +2,7 @@
 // The only network call besides those files is an optional read-only eth_call to a public Sepolia RPC.
 import { keccak256 } from "./keccak.js";
 
-const REPO = ""; // public repository URL, filled in when the repository is published
+const REPO = "https://github.com/coo001/oncall-reactive"; // public repository URL, filled in when the repository is published
 const SEPOLIA_RPC = "https://ethereum-sepolia-rpc.publicnode.com";
 const EX = { 11155111: "https://sepolia.etherscan.io/", 5318007: "https://lasna.reactscan.net/" };
 const STATUS = { 0: ["none", "mute"], 1: ["open", "warn"], 2: ["treated", "warn"], 3: ["human needed", "bad"], 4: ["recovered", "ok"] };
