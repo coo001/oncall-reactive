@@ -65,6 +65,9 @@ All 46 collected events of both runs in time order, generated from chain logs by
   for comparison and would have paged a human: its pattern for "not a funding problem" matches the word `INACTIVE`
   in `SUBSCRIPTION_INACTIVE_DEBT`. The model read the debt as the cause, and the refill did bring the patient back.
   The file records this as `verdict.ruleTableWouldSay` with `sameAction: false`. It is one case, not a benchmark.
+  That was a bug in the fallback and it is fixed after this run (`agent/decide.mjs`: a verdict that names debt
+  itself is a symptom of the funding problem, any other mismatch still pages a human). `agent/decide.test.mjs`
+  replays this case's input and now gets TOP_UP. The evidence file is left as it was, because its hash is on-chain.
 - Step 7, the Ping that proves recovery, was sent by the operator right after the refill. Without a new Ping within
   180 s the watchdog hands the treated case to a human (`ESCALATE_STILL_DOWN`); that happened in case 1.
 - The Ping that went unanswered (step 1) was never answered later. A reactive contract in debt does not replay
@@ -184,7 +187,10 @@ reactive-lib-omni are submodules under `contracts/lib`).
 ```
 cd contracts && forge test                                  # 21 tests, mock system contract
 DEPLOYER=<any address> scripts/rehearse-fork.sh             # deploy + scenario A on local forks, sends nothing
+node --test agent/decide.test.mjs                           # 7 tests of the rule table and the guard (no network)
 scripts/rehearse-agent.sh                                   # agent loop on local forks, one real model call
+DEPLOYER=<any address> scripts/rehearse-c.sh                # scenario C (wrong topic) on local forks, one model call
+node scripts/mcp-check.mjs <rc> [origin tx hash]            # read-only: what Reactive MCP says about a contract
 node scripts/build-docs.mjs && (cd docs && python3 -m http.server 8791)   # dashboard at http://127.0.0.1:8791
 ```
 
@@ -209,7 +215,8 @@ LinkBoard on Sepolia). Addresses are written to `contracts/deployments/`. After 
 | `contracts/src/CaseBoard.sol` | callback target on Sepolia and the public record of cases |
 | `contracts/src/PatientRC.sol`, `DemoOrigin.sol`, `DemoDest.sol` | the demo patient and its Ping/Pong loop |
 | `contracts/src/OnCallTypes.sol` | status and reason codes, the prescription digest used on both chains |
-| `agent/agent.mjs` | MCP calls, evidence file, model call, guard, signing through `scripts/rx.sh` |
+| `agent/agent.mjs` | MCP calls, evidence file, model call, signing through `scripts/rx.sh` |
+| `agent/decide.mjs`, `agent/decide.test.mjs` | the guard and the fallback rule table as pure functions, with tests |
 | `cases/` | evidence files, receipts and the agent log of the testnet cases |
 | `docs/` | the dashboard |
 
@@ -224,6 +231,8 @@ LinkBoard on Sepolia). Addresses are written to `contracts/deployments/`. After 
 | Agent refuses to sign without MCP or without a model | `scripts/rehearse-agent.sh` on local forks (steps 2a, 2b) |
 | Guard stops an invented code and an over-cap amount | same rehearsal (2c), with a canned reply, not a model |
 | Rule table takes over only when the model endpoint is down, and is labelled | same rehearsal (2d) |
+| Fallback rule table tops up the debt case and pages a human on a filter mismatch | `node --test agent/decide.test.mjs`, 7 tests, case 2's input as fixture |
+| Scenario C wiring: own set of contracts, model call, signed PAGE_HUMAN, watchdog verdict `PAGED_NO_SPEND`, balances unchanged | `scripts/rehearse-c.sh` on local forks. The MCP input there is not the testnet one (see Limits) |
 | Model picks PAGE_HUMAN for a wrong-topic patient, watchdog spends nothing (scenario C) | not done on testnet yet |
 | On-chain refusals (bad signer, over cap, cooldown) on testnet | not done on testnet yet, covered by `forge test` only |
 
@@ -232,8 +241,12 @@ LinkBoard on Sepolia). Addresses are written to `contracts/deployments/`. After 
 - One demo patient and two cases. The patient is a contract written for this demo, and the only failure seen live
   is running out of funds.
 - Scenario C is planned, not shown: a second patient subscribed to the wrong topic, where a refill would be wasted
-  and the expected outcome is `PAGED_NO_SPEND` with 0 spent. Until it runs on testnet, the PAGE_HUMAN path is
-  backed by unit tests and by the local rehearsal with canned replies only.
+  and the expected outcome is `PAGED_NO_SPEND` with 0 spent. It needs its own five contracts (the board accepts
+  one watchdog, once). Until it runs on testnet, the PAGE_HUMAN path is backed by unit tests and by
+  `scripts/rehearse-c.sh`: there the model (one real call) chose PAGE_HUMAN and the forked watchdog spent 0, but
+  Reactive MCP looks at the live chain, where the fork-only patient does not exist, so the model saw
+  `NOT_A_CONTRACT` / `NO_SUBSCRIPTION` and not the mismatch verdict a deployed wrong-topic patient should get.
+  A read-only MCP query on a live event that the existing patient is not subscribed to returns `FILTER_MISMATCH`.
 - The model runs off-chain. The chain can prove who signed, what was signed and that the limits held; it cannot
   prove that the published evidence file is what the model really saw. The file is public and hashed into the
   signature so anyone can re-run the same input.

@@ -36,6 +36,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { ACTIONS, mcpCodes, fundingSeen, rules, guard } from "./decide.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
@@ -101,20 +102,7 @@ async function mcpCall(name, args) {
   return rec;
 }
 
-// ---- what the model is allowed to choose from ----
-const ACTIONS = { TOP_UP: 1, PAGE_HUMAN: 3 };
-
-/// Verdict codes that literally appear in the MCP answers. The model may only use one of these as its diagnosis,
-/// so it cannot invent a cause that the diagnostic tools did not report.
-function mcpCodes(calls) {
-  const s = new Set();
-  for (const c of calls) {
-    if (!c.ok) continue;
-    if (c.result.verdict) s.add(c.result.verdict);
-    for (const f of c.result.findings || []) if (f.verdict) s.add(f.verdict);
-  }
-  return [...s];
-}
+// ---- what the model is allowed to choose from (the pure decision helpers live in decide.mjs) ----
 
 function facts(c, calls, capWei) {
   return {
@@ -168,46 +156,6 @@ async function askModel(f, codes, model) {
   const raw = j.choices?.[0]?.message?.content ?? "";
   return { raw, parsed: JSON.parse(raw.match(/\{[\s\S]*\}/)[0]), model, modelReported: j.model, usage: j.usage, schema,
     promptSha256: sha256(JSON.stringify(messages)), systemPromptSha256: sha256(SYSTEM_PROMPT) };
-}
-
-/// True when the MCP output itself shows a payment problem. Money is only ever spent if this holds.
-function fundingSeen(f) {
-  const health = f.mcp.find((m) => m.tool === "get_rc_health" && !m.error);
-  if (!health) return false;
-  const debt = BigInt(health.account?.debt || "0") + BigInt(health.account?.legacyDebt || "0");
-  const re = /DEBT|RESERVE|FUND|BLACKLIST/;
-  return debt > 0n || re.test(health.verdict || "") || (health.findings || []).some((x) => x.stage === "funding" && re.test(x.verdict || ""));
-}
-
-/// Fixed rule table. It does not decide when a model answers: it is the stand-in when the model fails (only with
-/// ALLOW_RULES=1, always labelled engine.kind = "rules") and its answer is stored next to the model's for comparison.
-function rules(f) {
-  const health = f.mcp.find((m) => m.tool === "get_rc_health" && !m.error);
-  const debt = BigInt(health.account?.debt || "0") + BigInt(health.account?.legacyDebt || "0");
-  const funding = (health.findings || []).find((x) => x.stage === "funding" && /DEBT|RESERVE|FUND|BLACKLIST/.test(x.verdict || ""));
-  const other = f.mcp.flatMap((m) => m.findings || []).find((x) => /MISMATCH|INACTIVE|NO_SUBSCRIPTION|NO_FILTER|REVERT/.test(x.verdict || ""));
-  if (other) return { code: other.verdict, action: "PAGE_HUMAN", amountWei: "0", reasoning: `rule: ${other.verdict} is not a funding problem, spending would not fix it` };
-  if (debt > 0n || funding) {
-    let amt = BigInt(f.limits.defaultTopUpWei);
-    if (debt * 2n > amt) amt = debt * 2n;
-    if (amt > BigInt(f.limits.perCaseCapWei)) amt = BigInt(f.limits.perCaseCapWei);
-    return { code: funding?.verdict || health.verdict, action: "TOP_UP", amountWei: amt.toString(), reasoning: `rule: funding finding ${funding?.verdict || health.verdict}, debt ${debt} wei` };
-  }
-  return { code: health.verdict, action: "PAGE_HUMAN", amountWei: "0", reasoning: "rule: no funding finding, cause not established" };
-}
-
-/// The model's answer is a request, not an order: anything outside the two treatments is turned into "page a human".
-function guard(v, codes, capWei, funding) {
-  const bad = (why) => ({ code: codes[0] || "UNDIAGNOSED", action: "PAGE_HUMAN", amountWei: "0", guard: why });
-  if (!v || !(v.action in ACTIONS)) return bad("unknown action");
-  if (!codes.includes(v.code)) return bad("code not present in MCP output");
-  if (Buffer.byteLength(v.code) > 31) return bad("code longer than 31 bytes");
-  let amt;
-  try { amt = BigInt(v.amountWei); } catch { return bad("amount is not an integer"); }
-  if (v.action === "PAGE_HUMAN" && amt !== 0n) return bad("page-human with a non-zero amount");
-  if (v.action === "TOP_UP" && (amt <= 0n || amt > capWei)) return bad("top-up outside (0, per-case cap]");
-  if (v.action === "TOP_UP" && !funding) return bad("top-up without a funding finding in the MCP output");
-  return { code: v.code, action: v.action, amountWei: amt.toString(), guard: "ok" };
 }
 
 async function lastPingTx() {
