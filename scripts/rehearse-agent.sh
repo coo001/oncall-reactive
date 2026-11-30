@@ -74,8 +74,8 @@ set +e; env $COMMON $NOENV CASES_DIR="$OUT/cases-nomodel" LLM_URL= LLM_MODEL= SI
 #     the canned reply is not a model.
 node -e '
 const http=require("http");let n=0;const replies=[
- {code:"MADE_UP_CODE",action:"TOP_UP",amountWei:"50000000000000000",reasoning:"stub: invents a code"},
- {code:"LOW_RESERVES",action:"TOP_UP",amountWei:"900000000000000000",reasoning:"stub: asks for more than the cap"}];
+ {code:"MADE_UP_CODE",action:"TOP_UP",amountWei:"50000000000000000",evidenceSummary:"Stub invents a code.",humanNote:"The patient appears to have stopped. Check the evidence before acting."},
+ {code:"LOW_RESERVES",action:"TOP_UP",amountWei:"900000000000000000",evidenceSummary:"Stub asks for more than the cap.",humanNote:"The patient appears to be short of funds. Check for recovery after a fresh event."}];
 http.createServer((q,s)=>{let b="";q.on("data",c=>b+=c).on("end",()=>{s.setHeader("content-type","application/json");s.end(JSON.stringify({model:"canned-stub-not-a-model",choices:[{message:{content:JSON.stringify(replies[n++%2])}}]}))})}).listen(18547,"127.0.0.1")' & STUB=$!
 sleep 1
 for k in 1 2; do env $COMMON $NOENV DRY_RUN=1 CASES_DIR="$OUT/cases-stub$k" LLM_URL=http://127.0.0.1:18547 LLM_MODEL=stub $AG > "$OUT/agent-stub$k.log" 2>&1
@@ -83,7 +83,7 @@ for k in 1 2; do env $COMMON $NOENV DRY_RUN=1 CASES_DIR="$OUT/cases-stub$k" LLM_
 kill $STUB 2>/dev/null || true; STUB=
 # 2d) model endpoint dead + ALLOW_RULES=1 -> rule table decides and the evidence file says so
 env $COMMON $NOENV DRY_RUN=1 CASES_DIR="$OUT/cases-modeldown" LLM_URL=http://127.0.0.1:9 LLM_MODEL=dead ALLOW_RULES=1 $AG > "$OUT/agent-modeldown.log" 2>&1
-node -e 'const e=JSON.parse(require("fs").readFileSync(process.argv[1]));if(e.engine.kind!=="rules"||e.engine.modelAttempts.length!==1||e.engine.modelAttempts[0].ok){console.error("fallback not labelled",e.engine);process.exit(1)}console.log("2d ok: model down -> rule table, labelled engine.kind=rules ("+e.verdict.final.action+")")' "$OUT/cases-modeldown/$ID.json"
+node -e 'const e=JSON.parse(require("fs").readFileSync(process.argv[1]));if(e.engine.kind!=="rules"||e.engine.modelAttempts.length!==1||e.engine.modelAttempts[0].ok||e.humanNoteSource!=="rules"||!e.humanNote){console.error("fallback decision or human note missing");process.exit(1)}console.log("2d ok: model down -> rule table and operator note ("+e.verdict.final.action+")")' "$OUT/cases-modeldown/$ID.json"
 
 # 3) the real path: MCP -> evidence -> decision -> signature -> submitRx
 ENGINE_ENV="ALLOW_RULES=1"; [ "${RULES_ONLY:-}" = 1 ] && ENGINE_ENV="ALLOW_RULES=1 AGENT_ENV_FILE="

@@ -33,10 +33,11 @@ td{padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top
 .case{all:unset;display:block;cursor:pointer;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);padding:14px 16px;border-radius:4px}
 .case[aria-pressed="true"]{border-color:var(--ink);border-left-color:var(--ink)}
 .case .n{font-size:20px;font-weight:700}
+.case-fault{display:block;margin-top:6px;font-weight:600}
 .case dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:8px 0 0;font-size:14px}
 .case dt{color:var(--mute)}.case dd{margin:0}
 .detail{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;margin-top:6px}
-@media(max-width:900px){.detail{grid-template-columns:1fr}header{grid-template-columns:1fr}.links{flex-wrap:wrap}}
+@media(max-width:900px){.detail{grid-template-columns:minmax(0,1fr)}header{grid-template-columns:1fr}.links{flex-wrap:wrap}}
 .tl{display:grid;grid-template-columns:74px 1fr 1fr;border-top:1px solid var(--line)}
 .tl>div{padding:8px 10px 8px 0;border-bottom:1px solid var(--line);min-width:0}
 .tl .h{font-size:12px;font-weight:600;color:var(--mute)}
@@ -44,11 +45,17 @@ td{padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top
 .ev{border-left:3px solid;padding-left:10px}
 .ev b{display:block;font-size:14px}
 .ev span{display:block;font-size:13px;color:#3d424c;overflow-wrap:anywhere}
-.ev a{font-family:var(--mono);font-size:12.5px}
+.ev a{font-family:var(--mono);font-size:12.5px;overflow-wrap:anywhere}
 .ev.sep{border-color:var(--sep)}.ev.las{border-color:var(--las)}
 .ev.sep b,.ev.las b{color:var(--ink)}
 .box{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:14px 16px;margin-bottom:12px}
 .box h3{margin:0 0 8px;font-size:15px}
+.box td{overflow-wrap:anywhere}
+.diagnosis{margin-top:18px;border-left:4px solid var(--las)}
+.diagnosis h2{margin:0 0 6px}
+.diagnosis p{margin:4px 0 0}
+.diagnosis .fault{font-size:20px;font-weight:700;line-height:1.3}
+.diagnosis strong{display:block;font-size:13px;color:var(--mute)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:14px;margin:0}
 .kv dt{color:var(--mute)}.kv dd{margin:0;overflow-wrap:anywhere}
 pre{margin:8px 0 0;background:#14161b;color:#e8e6df;padding:12px 14px;border-radius:4px;font:12.5px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto}
@@ -71,6 +78,8 @@ footer{margin-top:40px;border-top:1px solid var(--line);padding-top:14px;font-si
   </div>
   <nav class="links" id="links"></nav>
 </header>
+
+<div id="diagnosis"></div>
 
 <h2>Cases</h2>
 <div class="cases" id="cases"></div>

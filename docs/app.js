@@ -7,6 +7,12 @@ const SEPOLIA_RPC = "https://ethereum-sepolia-rpc.publicnode.com";
 const EX = { 11155111: "https://sepolia.etherscan.io/", 5318007: "https://lasna.reactscan.net/" };
 const STATUS = { 0: ["none", "mute"], 1: ["open", "warn"], 2: ["treated", "warn"], 3: ["human needed", "bad"], 4: ["recovered", "ok"] };
 const ACTION = { 1: "TOP_UP", 2: "PAY_DEST (reserved)", 3: "PAGE_HUMAN" };
+const FAULT = {
+  "a-1": "The patient stopped responding after running out of funds.",
+  "a-2": "The patient stopped responding because it could not pay its debt.",
+  "c-1": "The patient was listening for the wrong event topic, so the Ping never reached it.",
+};
+const NOTE_LABEL = { model: "Model diagnosis", rules: "Rule-based diagnosis", guard: "Safety check" };
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -79,13 +85,16 @@ function renderDecision(ev) {
   }
   const e = ev.engine, v = ev.verdict;
   const tools = ev.mcp.calls.map((c) => `<tr><td class="mono">${esc(c.tool)}</td><td><span class="mono">${esc(c.result?.verdict ?? "no answer")}</span> <span class="small">${esc(c.result?.confidence ?? "")}</span><div class="small">${esc(c.result?.summary ?? "")}</div></td></tr>`).join("");
-  const engine = e.kind === "llm" ? `<span class="tag ok">model</span> <span class="mono">${esc(e.model)}</span>` : `<span class="tag warn">rule table</span> the model did not answer`;
+  const model = e.kind === "llm";
+  const attempts = (model ? e.attempts : e.modelAttempts)?.length ?? 0;
+  const engine = model ? `<span class="tag ok">model</span> <span class="mono">${esc(e.model)}</span>` : `<span class="tag warn">rule table</span>`;
+  const output = typeof e.rawOutput === "string" ? `<pre aria-label="Raw model response">${esc(e.rawOutput)}</pre>` : "";
   const rule = v.ruleTableWouldSay ? `<dt>fixed rule table</dt><dd><span class="mono">${esc(v.ruleTableWouldSay.action)} ${esc(v.ruleTableWouldSay.code)}</span> <span class="small">${v.ruleTableWouldSay.sameAction ? "same action as the model" : "different from the model. Recorded for comparison only, not used"}</span></dd>` : "";
   return `<div class="box"><h3>1. What Reactive MCP said</h3><table>${tools}</table><p class="small" style="margin:8px 0 0">${esc(ev.mcp.url)}, network ${esc(ev.mcp.network)}. Full tool inputs and outputs are in the evidence file.</p></div>
-  <div class="box"><h3>2. What the model decided</h3>
-    <dl class="kv"><dt>engine</dt><dd>${engine}, ${e.attempts.length} call${e.attempts.length > 1 ? "s" : ""}, ${e.usage?.prompt_tokens ?? "?"} tokens in, ${e.usage?.completion_tokens ?? "?"} out</dd>
-    <dt>prompt sha256</dt><dd class="mono">${esc(e.promptSha256)}</dd></dl>
-    <pre>${esc(e.rawOutput)}</pre></div>
+  <div class="box"><h3>2. ${model ? "What the model decided" : "What the rule table decided"}</h3>
+    <dl class="kv"><dt>engine</dt><dd>${engine}, ${attempts} model call${attempts === 1 ? "" : "s"}${model ? `, ${e.usage?.prompt_tokens ?? "?"} tokens in, ${e.usage?.completion_tokens ?? "?"} out` : ""}</dd>
+    ${model ? `<dt>prompt sha256</dt><dd class="mono">${esc(e.promptSha256)}</dd>` : ""}</dl>
+    ${output}</div>
   <div class="box"><h3>3. Guard, before signing</h3>
     <dl class="kv"><dt>allowed codes</dt><dd class="mono">${v.allowedCodes.map(esc).join(", ")}</dd>
     <dt>funding finding in MCP</dt><dd>${v.fundingFindingInMcp ? "yes" : "no"}</dd>
@@ -95,10 +104,22 @@ function renderDecision(ev) {
 const caseLabel = (c) => `Scenario ${c.scenario.toUpperCase()} · Case ${c.id}`;
 const caseKey = (c) => `${c.scenario}-${c.id}`;
 
+function renderDiagnosis(c) {
+  const { humanNote, humanNoteSource } = c.evidence;
+  const fault = FAULT[caseKey(c)];
+  const label = NOTE_LABEL[humanNoteSource] ?? "Operator diagnosis";
+  return `<section class="box diagnosis" aria-live="polite">
+    <h2>${caseLabel(c)} · What went wrong</h2>
+    ${fault ? `<p class="fault">${esc(fault)}</p>` : ""}
+    ${humanNote ? `<p><strong>${label}</strong> ${esc(humanNote)}</p>` : `<p class="small">This testnet case predates operator notes. Its evidence file has no humanNote.</p>`}
+  </section>`;
+}
+
 function showCase(c) {
   for (const b of document.querySelectorAll(".case")) b.setAttribute("aria-pressed", String(b.dataset.case === caseKey(c)));
   const sl = c.slice;
   const receipt = c.receipt;
+  $("diagnosis").innerHTML = renderDiagnosis(c);
   $("detail").innerHTML = `<h2>${caseLabel(c)} · Timeline on both chains</h2>
   <div class="detail"><div>${sl ? renderTimeline(sl) : "<p>No collected events for this case.</p>"}</div>
   <div>${renderDecision(c.evidence)}
@@ -158,6 +179,7 @@ async function main() {
     const by = ev.engine ? (ev.engine.kind === "llm" ? `model ${ev.engine.model}` : "rule table (model failed)") : "a person (wiring test)";
     const st = closed ? `<span class="tag ok">recovered</span>` : c.slice?.paged ? `<span class="tag warn">human needed</span>` : `<span class="tag warn">open</span>`;
     return `<button class="case" data-case="${caseKey(c)}" aria-pressed="false"><span class="n">${caseLabel(c)}</span> ${st}
+      ${FAULT[caseKey(c)] ? `<span class="case-fault">${esc(FAULT[caseKey(c)])}</span>` : ""}
       <dl><dt>decided by</dt><dd>${esc(by)}</dd><dt>diagnosis</dt><dd class="mono">${esc(fin.code)}</dd><dt>treatment</dt><dd><span class="mono">${esc(fin.action)}</span>, ${react(fin.amountWei)} lREACT</dd>
       ${closed ? `<dt>recovery</dt><dd>${esc(/recovery (\d+ s)/.exec(closed.detail)?.[1] || "")}, recorded on-chain</dd>` : ""}
       ${c.slice?.paged ? `<dt>outcome</dt><dd class="mono">${esc(c.slice.paged.detail.split(", ").slice(2).join(" · ").replace(/spent (\d+)/, (_, w) => `${react(w)} lREACT spent`))}</dd>` : ""}

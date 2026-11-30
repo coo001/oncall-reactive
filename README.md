@@ -136,6 +136,16 @@ All 46 collected events of both runs in time order, generated from chain logs by
 | Ping on Sepolia to Pong callback on Sepolia, healthy patient | 12 s in 5 of 7 rounds over both runs, 24 s and 48 s in the other two |
 | WatchdogRC spent while the cron was on (8 min) | about 0.28 lREACT including the 0.05 refill, from balance readings before and after |
 
+### Verified Sepolia sources
+
+All six deployments returned `exact_match` from `forge verify-contract --verifier sourcify`. Each result links to the verification job.
+
+| Contract | Scenario A | Scenario C |
+|---|---|---|
+| CaseBoard | [Exact match](https://sourcify.dev/server/verify-ui/jobs/c8a19dcf-f157-4ee8-b2f5-90634b2d2fcc) | [Exact match](https://sourcify.dev/server/verify-ui/jobs/243724dd-8ed4-4abe-aab0-ea0bd9faaa93) |
+| DemoOrigin | [Exact match](https://sourcify.dev/server/verify-ui/jobs/d38eeb7c-27e9-4dde-aa98-9454ba1cfbcf) | [Exact match](https://sourcify.dev/server/verify-ui/jobs/16e0993e-48df-43e5-acb9-ce1b0d5275fe) |
+| DemoDest | [Exact match](https://sourcify.dev/server/verify-ui/jobs/9975c902-1567-4331-b21c-786bc27dcd0b) | [Exact match](https://sourcify.dev/server/verify-ui/jobs/cfd812f6-b759-460e-a5fe-61f2d32ccac5) |
+
 ## How it works
 
 ```
@@ -164,7 +174,7 @@ Reactive MCP, 3 read-only tools      get_rc_health, list_subscriptions, trace_or
         |  raw answers, written to the evidence file
         v
 model (JSON schema answer)           code: one of the verdict codes that appear in the MCP answers (enum)
-        |                            action: TOP_UP or PAGE_HUMAN, amountWei, evidenceSummary
+        |                            action: TOP_UP or PAGE_HUMAN, amountWei, evidenceSummary, humanNote
         v
 guard in agent/agent.mjs             action allowed? code present in the MCP output? amount > 0 and <= per-case cap?
         |                            top-up only if MCP reported a funding problem. Otherwise: PAGE_HUMAN, amount 0
@@ -176,6 +186,13 @@ WatchdogRC.react() on Lasna          recovers the signer again, then checks case
                                      per-case cap, daily cap, cooldown and its own minimum reserve.
                                      Only then SYSTEM.depositTo(patient). Every refusal is a Verdict event.
 ```
+
+The model writes a two- or three-sentence `humanNote` explaining what failed and what the operator should do next.
+For a wrong-topic subscription, it sees both the configured filter and the observed origin log. If the model
+path fails and `ALLOW_RULES=1`, the rule table chooses the treatment and a fixed message gives the operator a
+next step. A guard refusal uses a safety-check message. The evidence file identifies the note's source, and its
+keccak256 binds the note to the signed prescription. The dashboard shows the note at the top of the selected
+case. The archived testnet cases predate this field and the dashboard marks it absent.
 
 - The reactive contract does the work: it detects the stall, keeps the case state, verifies the prescription and
   moves the money. The agent only signs a request. It holds no funds and cannot exceed 0.1 lREACT per case,
@@ -213,8 +230,8 @@ The dashboard reads the selected case's board and compares the hash with its evi
 
 On the explorers, using the table above:
 
-- Step 4 on Etherscan, Logs tab: the `Prescription` event of CaseBoard. The contracts are not verified on
-  Etherscan, so the fields show as raw words: topic 1 is the case id (2), topic 2 the patient, then in the data
+- Step 4 on Etherscan, Logs tab, shows the `Prescription` event from CaseBoard. The CaseBoard ABI is available
+  through Sourcify above. When viewing raw words, topic 1 is the case id (2), topic 2 the patient, then in the data
   `code` (the bytes of `IN_DEBT_BLOCKED`), `action` (1 = TOP_UP, 3 = PAGE_HUMAN), `amount` in wei,
   `evidenceHash` (`1ed1b99f…a84d`, the file hash) and `deadline`.
 - Step 5 on Reactscan: a `trigger(contract_, log_)` transaction to the system contract `0x8888…8888`, where
@@ -225,6 +242,101 @@ On the explorers, using the table above:
 - Status values: 1 open, 2 treated, 3 human needed, 4 recovered. Refusal and escalation reasons are listed in
   `contracts/src/OnCallTypes.sol`.
 
+## Watch your own reactive contract
+
+Use an existing Lasna patient when each watched input produces one observable success event. The target RC can
+keep its existing bytecode if it already has those signals. A workflow with no observable success event needs
+one added to the callback receiver, or a different progress signal in the watchdog. The current counter design
+assumes only the watched jobs emit the success event. If jobs are concurrent or completion can be reordered,
+match inputs and completions by job ID before using a missing completion to open a case.
+
+1. **Select the events.** Record the Lasna patient address, the origin chain ID and emitter, and the callback
+   emitter and its chain ID. Take one healthy run and compare the topic hashes from the ABI to the transaction
+   receipts. For an example workflow with an input event and a completion event, set the two constants in
+   [WatchdogRC.sol](contracts/src/WatchdogRC.sol). They drive both the subscriptions and the `react()` filters.
+
+   ```solidity
+   uint256 internal constant PING_TOPIC0 = uint256(keccak256("JobQueued(bytes32)"));
+   uint256 internal constant PONG_TOPIC0 = uint256(keccak256("JobCompleted(bytes32)"));
+   ```
+
+   Replace the example signatures with the canonical signatures for your contracts. If the callback event
+   lives on a different chain, add a `destChainId` to `Config`, subscribe to completion on that chain, and check
+   the chain ID in each `react()` branch. Keep `Prescription` and the CaseBoard callbacks on the board chain.
+
+2. **Deploy a board and a watchdog.** Use [Deploy.s.sol](contracts/script/Deploy.s.sol) as a template.
+   Deploy and fund a fresh `CaseBoard` on the origin chain with that chain's callback proxy and your diagnoser
+   address, as in `DeployOrigin`. Point its address record at your existing emitters in the `demoOrigin` and
+   `demoDest` fields. In `DeployReactive`, keep the Cron and limit settings, use your existing patient in place
+   of the demo deployment, and keep the `patientRC` field in the output record.
+
+   ```solidity
+   c.originChainId = originChain;
+   c.origin = origin; // input emitter
+   c.dest = dest; // success event emitter
+   c.board = board;
+   c.patient = vm.envAddress("PATIENT_RC");
+   c.diagnoser = diagnoser;
+   WatchdogRC dog = new WatchdogRC{value: watchdogFund}(c);
+   // Serialize c.patient as "patientRC" and address(dog) as "watchdogRC".
+   ```
+
+   Run `LinkBoard` to set the new board's watchdog address. Keep the new deployment records and case files in
+   their own directories. Fund the board in the origin chain's native currency and the watchdog in lREACT.
+   Watchdog deployment starts the Cron subscription. Keep the agent in dry-run mode while you validate the signals.
+   For a deployment that only pages, set `PER_CASE_CAP=0` at deploy time. Changing the cap requires a new watchdog.
+
+3. **Preview diagnosis before allowing prescriptions.** Add the input topic hash to
+   [scripts/topics.json](scripts/topics.json) as the entry named `Ping`, replacing the demo topic entry used by
+   `lastPingTx()`. Adapt that lookup to the job ID if more than one input can be pending. If you reuse the event
+   collector and dashboard for the new workflow, update the event decoder and timeline labels for your ABI.
+   Run a healthy event and confirm the counters advance together. Then leave one input unanswered on a
+   testnet deployment and inspect the result before running with signer and sender arguments.
+
+   ```bash
+   node scripts/mcp-check.mjs "$PATIENT_RC" "$ORIGIN_TX"
+   ORIGIN_RPC="$SEPOLIA_RPC" DEPLOYMENTS_DIR="$MY_DEPLOYMENTS" CASES_DIR="$MY_PREVIEW_CASES" \
+     DRY_RUN=1 ONCE=1 node agent/agent.mjs
+   jq '{humanNote, humanNoteSource, final: .verdict.final}' "$MY_PREVIEW_CASES/1.json"
+   ```
+
+   The example reads the first case on a fresh board. Use a separate `CASES_DIR` for signing mode so the agent
+   can process that case. To pause Cron after testing, call `setCron(false)` from the watchdog's owner account.
+
+## Daily monitoring cost on Lasna
+
+The [scenario C deployment log](contracts/deployments/c/txlog.md) bounds a testnet run with Cron enabled.
+Two consecutive quiet Cron100 reactions used **106,043 gas each** in their Lasna `trigger()` receipts at
+**100 gwei** base fee. The watchdog balance fell **0.0146899 lREACT per tick**, measured by reading its balance
+at the block immediately before and after each reaction. The receipts include system-contract overhead.
+[Block 9,611,201 reaction](https://lasna.reactscan.net/tx/0xe8b04aa658d1200dfa89ebff65150b47d725ef4ce5f5bc78ecadb7fd6b9b8bbf) ·
+[Block 9,611,301 reaction](https://lasna.reactscan.net/tx/0x0663fbafb429017ea6d19c2fe2329ae46e2a64168732135e199f987426668b2e)
+
+```bash
+tx=0xe8b04aa658d1200dfa89ebff65150b47d725ef4ce5f5bc78ecadb7fd6b9b8bbf
+watchdog=$(jq -r .watchdogRC contracts/deployments/c/reactive.json)
+cast receipt "$tx" --rpc-url "$LASNA_RPC" --json | jq '{blockNumber, gasUsed}'
+cast block 9611201 --rpc-url "$LASNA_RPC" --json | jq .baseFeePerGas
+cast balance "$watchdog" --block 9611200 --rpc-url "$LASNA_RPC"
+cast balance "$watchdog" --block 9611201 --rpc-url "$LASNA_RPC"
+```
+
+The estimate multiplies that measured charge by `86,400 ÷ (blocks per tick × seconds per block)`.
+Lasna was taking about 1.1 s per block between the sample ticks. The table uses a nominal 1 s block for budgeting
+and assumes the same quiet-tick charge for Cron1000. A separate fork estimate used roughly 0.016 lREACT per
+quiet tick, or about 13.8 lREACT/day at Cron100. [Reactive Cron intervals](https://dev.reactive.network/reactive-contracts#subscribing-to-cron-events) · [Fee model](https://dev.reactive.network/economy#fee-model)
+
+| Cadence | Estimated ticks/day at 1 s/block | Estimated quiet cost/day | Estimated detection from watched input with a 180 s stall threshold |
+|---|---:|---:|---:|
+| Cron100 (deployed) | 864 | 12.69 lREACT | 180–280 s |
+| Cron1000 | about 86 | 1.27 lREACT | 180–1,180 s |
+
+The cost covers quiet Cron reactions. Budget separately for input and completion reactions, case-opening and
+prescription reactions, destination callbacks in ETH, model calls, and any patient top-up. The detection window
+adds up to one Cron interval after the threshold, before cross-chain delivery. At 7 s/block, the same 100-block
+interval would add up to 700 s of waiting, compared with 100 s at 1 s/block. The 180 s threshold stays the same.
+Use `CRON_TOPIC0=0xe20b31294d84c3661ddc8f423abb9c310d0cf172aa2714ead78029b325e3f4` when deploying for Cron1000.
+
 ## Run it
 
 Requirements: Foundry, Node 20 or newer. No npm install. Clone with `--recurse-submodules` (forge-std and
@@ -233,7 +345,7 @@ reactive-lib-omni are submodules under `contracts/lib`).
 ```
 cd contracts && forge test                                  # 21 tests, mock system contract
 DEPLOYER=<any address> scripts/rehearse-fork.sh             # deploy + scenario A on local forks, sends nothing
-node --test agent/decide.test.mjs                           # 9 tests of the rule table and the guard (no network)
+node --test                                                # 13 tests of the agent, rule table and guard (no network)
 scripts/rehearse-agent.sh                                   # agent loop on local forks, one real model call
 DEPLOYER=<any address> scripts/rehearse-c.sh                # scenario C (wrong topic) on local forks, one model call
 node scripts/mcp-check.mjs <rc> [origin tx hash]            # read-only: what Reactive MCP says about a contract
@@ -277,8 +389,8 @@ LinkBoard on Sepolia). Addresses are written to `contracts/deployments/`. After 
 | Evidence hash on the board equals the published file | `cast keccak` and `cases(2)` on A's board or `cases(1)` on C's board, also in the dashboard |
 | Agent refuses to sign without MCP or without a model | `scripts/rehearse-agent.sh` on local forks (steps 2a, 2b) |
 | Guard stops an invented code and an over-cap amount | same rehearsal (2c), with a canned reply, not a model |
-| Rule table takes over only when the model endpoint is down, and is labelled | same rehearsal (2d) |
-| Fallback rule table tops up on a funding finding and pages a human on a filter mismatch | `node --test agent/decide.test.mjs`, 9 tests, including both model-decided testnet inputs |
+| Operator diagnosis is hashed with the evidence, rule text covers a failed model, and a guard refusal replaces unsafe advice | `node --test`, agent dry-runs with recorded MCP inputs and stubbed replies |
+| Fallback rule table tops up on a funding finding and pages a human on a filter mismatch | `node --test`, including both model-decided testnet inputs |
 | Model picks PAGE_HUMAN for a wrong-topic patient and the watchdog spends 0 on treatment | Scenario C above, Lasna `PAGED_NO_SPEND` and Sepolia `Outcome` |
 | On-chain refusals (bad signer, over cap, cooldown) on testnet | not done on testnet yet, covered by `forge test` only |
 
@@ -294,6 +406,5 @@ LinkBoard on Sepolia). Addresses are written to `contracts/deployments/`. After 
   signature so anyone can re-run the same input.
 - In scenario A case 2, `trace_origin_event` answered `cannot_prove` for the unanswered Ping. The decision rested on
   the two proven debt findings. Scenario C returned a proven `FILTER_MISMATCH`.
-- The watchdog pays for its own vigilance: about 0.016 lREACT per Cron100 tick on Lasna at the current base fee.
-  The cron is switched off between demo runs.
+- The watchdog pays for its own Cron reactions. Cron was switched off after each demo run.
 - Testnets only. Nothing here has been run on Reactive mainnet.

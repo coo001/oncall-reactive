@@ -24,7 +24,7 @@
 //   LLM_KEY_FILE      path of a dotenv-style file that holds the API key, LLM_KEY_VAR the variable name in it.
 //                     The key is read at call time, sent only as the Authorization header and never logged or
 //                     written to the evidence file. (LLM_KEY works too, for local servers that need none.)
-//   ALLOW_RULES=1     if the model fails, decide with the fixed rule table instead
+//   ALLOW_RULES=1     if the model fails, use the fixed rule table and a rule-based operator note
 //                     (the evidence file then says engine.kind = "rules"; without this flag nothing is signed)
 //   AGENT_ENV_FILE    dotenv-style defaults for the variables above, default agent/.env (real env wins)
 //   DEPLOYMENTS_DIR   default contracts/deployments          CASES_DIR  default cases
@@ -36,7 +36,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { ACTIONS, mcpCodes, fundingSeen, rules, guard } from "./decide.mjs";
+import { ACTIONS, HUMAN_NOTE_MAX, readHumanNote, ruleHumanNote, mcpCodes, fundingSeen, rules, guard } from "./decide.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, "..");
@@ -111,7 +111,8 @@ function facts(c, calls, capWei) {
     mcp: calls.map((x) => x.ok
       ? { tool: x.tool, verdict: x.result.verdict, confidence: x.result.confidence, summary: x.result.summary,
           findings: (x.result.findings || []).map((f) => ({ stage: f.stage, verdict: f.verdict, confidence: f.confidence, summary: f.summary })),
-          fix: x.result.fix, limits: x.result.limits, account: x.result.data?.account, subscriptions: x.result.data?.subscriptions }
+          fix: x.result.fix, limits: x.result.limits, account: x.result.data?.account,
+          subscriptions: x.result.data?.subscriptions, originLogs: x.result.data?.originLogs }
       : { tool: x.tool, error: x.error }),
   };
 }
@@ -125,11 +126,16 @@ You are given the output of Reactive MCP diagnostic tools for one open case. Dec
   anything unclear or unproven). Money cannot fix those. amountWei must be "0".
 "code" must be the MCP verdict code that best names the cause; it must be one of the codes present in the MCP output.
 "evidenceSummary": two or three sentences that cite the tool names, verdicts and numbers you relied on.
-Answer with JSON only: {"code": string, "action": "TOP_UP" | "PAGE_HUMAN", "amountWei": string, "evidenceSummary": string}`;
+"humanNote": use two or three plain-English sentences on one line, at most ${HUMAN_NOTE_MAX} characters, without Markdown.
+Explain what broke and give the operator the next step. Use only the supplied evidence and say when the cause is uncertain.
+For a proven filter mismatch, compare the configured filter with the observed origin log and say what to correct.
+For a top-up, ask the operator to confirm recovery with a fresh event. Do not claim a treatment has already executed.
+Answer with JSON only: {"code": string, "action": "TOP_UP" | "PAGE_HUMAN", "amountWei": string, "evidenceSummary": string, "humanNote": string}`;
 const sha256 = (x) => "0x" + createHash("sha256").update(x).digest("hex");
-const schemaFor = (codes) => ({ type: "object", required: ["code", "action", "amountWei", "evidenceSummary"],
+const schemaFor = (codes) => ({ type: "object", required: ["code", "action", "amountWei", "evidenceSummary", "humanNote"],
   properties: { code: { type: "string", enum: codes }, action: { type: "string", enum: Object.keys(ACTIONS) },
-    amountWei: { type: "string", description: "decimal integer, wei" }, evidenceSummary: { type: "string" } } });
+    amountWei: { type: "string", description: "decimal integer, wei" }, evidenceSummary: { type: "string" },
+    humanNote: { type: "string", description: `Two or three plain-text sentences within ${HUMAN_NOTE_MAX} characters` } } });
 const LLM = { url: env.LLM_URL, models: [...new Set([env.LLM_MODEL, env.LLM_MODEL_FALLBACK].filter(Boolean))] };
 
 function llmKey() {
@@ -151,10 +157,14 @@ async function askModel(f, codes, model) {
   const r = await fetch(url, { method: "POST", headers, signal: AbortSignal.timeout(60000),
     body: JSON.stringify({ model, temperature: 0, messages,
       response_format: { type: "json_schema", json_schema: { name: "prescription", schema } } }) });
-  if (!r.ok) throw new Error(scrub(`model HTTP ${r.status} ${(await r.text()).replace(/\s+/g, " ").slice(0, 200)}`));
-  const j = await r.json();
-  const raw = j.choices?.[0]?.message?.content ?? "";
-  return { raw, parsed: JSON.parse(raw.match(/\{[\s\S]*\}/)[0]), model, modelReported: j.model, usage: j.usage, schema,
+  if (!r.ok) throw new Error(`model HTTP ${r.status} ${scrub(await r.text()).replace(/\s+/g, " ").slice(0, 200)}`);
+  let j;
+  try { j = JSON.parse(scrub(await r.text())); } catch { throw new Error("model response is not JSON"); }
+  const raw = scrub(j.choices?.[0]?.message?.content ?? "");
+  let parsed;
+  try { parsed = JSON.parse(raw.match(/\{[\s\S]*\}/)?.[0]); } catch { throw new Error("model prescription is not JSON"); }
+  parsed.humanNote = readHumanNote(parsed?.humanNote);
+  return { raw, parsed, model, modelReported: j.model, usage: j.usage, schema,
     promptSha256: sha256(JSON.stringify(messages)), systemPromptSha256: sha256(SYSTEM_PROMPT) };
 }
 
@@ -223,6 +233,8 @@ async function handle(c) {
   const funding = fundingSeen(f);
   const v = guard(proposal, codes, capWei, funding);
   ev.verdict = { proposed: proposal, allowedCodes: codes, fundingFindingInMcp: funding, final: v };
+  ev.humanNoteSource = v.guard === "ok" ? (ev.engine.kind === "llm" ? "model" : "rules") : "guard";
+  ev.humanNote = ev.humanNoteSource === "model" ? proposal.humanNote : ruleHumanNote(v);
   if (ev.engine.kind === "llm") { const r = rules(f); ev.verdict.ruleTableWouldSay = { code: r.code, action: r.action, amountWei: r.amountWei, sameAction: r.action === v.action }; }
   // The file is written once and never touched again: evidenceHash = keccak256(file bytes).
   const bytes = Buffer.from(JSON.stringify(ev, null, 2));

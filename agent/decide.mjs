@@ -1,6 +1,40 @@
 // Pure decision helpers of the OnCall agent: no network, no environment, no files. Tested by decide.test.mjs.
 
 export const ACTIONS = { TOP_UP: 1, PAGE_HUMAN: 3 };
+export const HUMAN_NOTE_MAX = 240;
+const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
+
+export function readHumanNote(value) {
+  if (typeof value !== "string" || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>*`]/u.test(value)) {
+    throw new Error("humanNote must be plain text on one line");
+  }
+  const note = value.trim();
+  const parts = Array.from(sentences.segment(note), ({ segment }) => segment.trim());
+  if (note.length > HUMAN_NOTE_MAX || parts.length < 2 || parts.length > 3 || parts.some((s) => !/[.!?]$/.test(s))) {
+    throw new Error(`humanNote must have two or three sentences within ${HUMAN_NOTE_MAX} characters`);
+  }
+  return note;
+}
+
+// Use the final treatment so the operator never sees advice from a rejected proposal.
+export function ruleHumanNote(final) {
+  if (final.guard !== "ok") {
+    return "The proposed treatment did not pass the safety checks. Review the diagnostic evidence and the guard result before intervening.";
+  }
+  if (final.action === "TOP_UP") {
+    return "The diagnostics found a payment problem. Check that the refill clears the debt or restores reserves, then send a fresh event to confirm recovery.";
+  }
+  if (/MISMATCH/.test(final.code)) {
+    return "The subscription does not match the origin event. Compare the emitter and topic filters with the event, then correct the subscription and send a fresh event.";
+  }
+  if (/INACTIVE|NO_SUBSCRIPTION|NO_FILTER/.test(final.code)) {
+    return "The diagnostics found a subscription problem. Check which filters are active and restore the expected subscription before retrying.";
+  }
+  if (/REVERT/.test(final.code)) {
+    return "The diagnostics reported a revert. Inspect the failing call and its revert reason before retrying the event.";
+  }
+  return "The diagnostics did not establish a fix that can be applied automatically. Review the subscription and callback evidence before intervening.";
+}
 
 /// Verdict codes that literally appear in the MCP answers. The model may only use one of these as its diagnosis,
 /// so it cannot invent a cause that the diagnostic tools did not report.
@@ -48,7 +82,7 @@ export function rules(f) {
 /// The model's answer is a request, not an order: anything outside the two treatments is turned into "page a human".
 export function guard(v, codes, capWei, funding) {
   const bad = (why) => ({ code: codes[0] || "UNDIAGNOSED", action: "PAGE_HUMAN", amountWei: "0", guard: why });
-  if (!v || !(v.action in ACTIONS)) return bad("unknown action");
+  if (typeof v?.action !== "string" || !Object.hasOwn(ACTIONS, v.action)) return bad("unknown action");
   if (!codes.includes(v.code)) return bad("code not present in MCP output");
   if (Buffer.byteLength(v.code) > 31) return bad("code longer than 31 bytes");
   let amt;
