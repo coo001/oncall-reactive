@@ -20,7 +20,7 @@ export function fundingSeen(f) {
   const health = f.mcp.find((m) => m.tool === "get_rc_health" && !m.error);
   if (!health) return false;
   const debt = BigInt(health.account?.debt || "0") + BigInt(health.account?.legacyDebt || "0");
-  const re = /DEBT|RESERVE|FUND|BLACKLIST/;
+  const re = /^(?!FUNDED$).*(DEBT|RESERVE|FUND|BLACKLIST)/;
   return debt > 0n || re.test(health.verdict || "") || (health.findings || []).some((x) => x.stage === "funding" && re.test(x.verdict || ""));
 }
 
@@ -29,7 +29,7 @@ export function fundingSeen(f) {
 export function rules(f) {
   const health = f.mcp.find((m) => m.tool === "get_rc_health" && !m.error);
   const debt = BigInt(health.account?.debt || "0") + BigInt(health.account?.legacyDebt || "0");
-  const funding = (health.findings || []).find((x) => x.stage === "funding" && /DEBT|RESERVE|FUND|BLACKLIST/.test(x.verdict || ""));
+  const funding = (health.findings || []).find((x) => x.stage === "funding" && /^(?!FUNDED$).*(DEBT|RESERVE|FUND|BLACKLIST)/.test(x.verdict || ""));
   // A verdict that names debt itself (SUBSCRIPTION_INACTIVE_DEBT: filters paused until the debt is paid) is a symptom of
   // the funding problem, not a second cause. Any other mismatch / inactive / revert finding means money will not help,
   // even if the patient is also short of funds.

@@ -1,12 +1,14 @@
-// Rewrites the two tables at the top of README.md (between the ADDR and STEPS markers) from
-// contracts/deployments/txlog.json, so every address and hash in the README comes from chain data.
+// Rewrites a deployment's address and loop tables from its collected chain data.
 //   CASE=2 node scripts/readme-tables.mjs
+//   SCENARIO=c node scripts/readme-tables.mjs
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const j = JSON.parse(fs.readFileSync(path.join(root, "contracts/deployments/txlog.json"), "utf8"));
-const id = Number(process.env.CASE || 2);
+const isC = process.env.SCENARIO?.toLowerCase() === "c";
+const marker = isC ? "C-" : "";
+const j = JSON.parse(fs.readFileSync(path.join(root, "contracts/deployments", isC ? "c" : "", "txlog.json"), "utf8"));
+const id = Number(process.env.CASE || (isC ? 1 : 2));
 const r = j.rows;
 const ex = { 11155111: "https://sepolia.etherscan.io/", 5318007: "https://lasna.reactscan.net/" };
 const link = (x) => `[\`${x.tx}\`](${ex[x.chainId]}tx/${x.tx})`;
@@ -27,23 +29,33 @@ const lost = need(r.find((x) => x.event === "Ping" && x.detail === `n=${pings}`)
 const openTx = need([...r].reverse().find((x) => x.event === "CallbackRequest" && /WatchdogRC/.test(x.contract) && x.time <= opened.time), "open reaction");
 const rx = mine("Prescription");
 const code = rx.detail.split(", ")[1];
-const paid = need(r.find((x) => x.event === "Verdict" && x.detail.startsWith(`case ${id},`) && /TOPPED_UP/.test(x.detail)), "Verdict");
-const outcome = need(r.find((x) => x.event === "Outcome" && x.detail.startsWith(`case ${id},`) && /TOPPED_UP/.test(x.detail)), "Outcome");
-const ping2 = need(r.find((x) => x.event === "Ping" && x.time >= paid.time), "Ping after refill");
-const pong2 = need(r.find((x) => x.event === "Pong" && x.detail === ping2.detail), "Pong after refill");
-const closed = mine("CaseClosed");
+const reason = isC ? "PAGED_NO_SPEND" : "TOPPED_UP";
+const outcomeRow = (event) => need(r.find((x) => x.event === event && x.detail.startsWith(`case ${id},`) && x.detail.split(", ")[2] === reason), event);
+const verdict = outcomeRow("Verdict");
+const outcome = outcomeRow("Outcome");
 const by = process.env.RX_BY || "The agent posts the prescription the model chose";
 const steps = [
-  ["1 origin event", `Ping ${lost.detail} on DemoOrigin. The patient is in debt, so nobody answers`, lost],
+  ["1 origin event", `Ping ${lost.detail} on DemoOrigin. ${isC ? "The patient's topic filter misses the event" : "The patient is in debt, so nobody answers"}`, lost],
   ["2 reactive tx", `WatchdogRC Cron100 tick: a Ping unanswered for 180 s, opens case ${id} and requests a callback`, openTx],
   ["3 callback", "CaseBoard.openCase lands on Sepolia (CaseOpened)", opened],
-  ["4 prescription", `${by}: CaseBoard.submitRx (${code}, top up 0.05 lREACT)`, rx],
-  ["5 reactive tx", "WatchdogRC checks signer, caps and cooldown, then pays the patient with SYSTEM.depositTo inside react()", paid],
-  ["6 callback", "CaseBoard.recordOutcome (status 2 treated, spent 0.05)", outcome],
-  ["7 origin event", `Ping ${ping2.detail} after the refill`, ping2],
-  ["8 callback", `PatientRC answers again: DemoDest.pong (Pong ${pong2.detail})`, pong2],
-  ["9 callback", `WatchdogRC saw the Pong and closed the case: CaseBoard.closeCase (${/recovery \d+ s/.exec(closed.detail)[0]})`, closed],
-].map(([n, w, x]) => `| ${n} | ${w} | ${t(x)} | ${x.chain} | ${link(x)} |`).join("\n");
+  ["4 prescription", `${by}: CaseBoard.submitRx (${code}, ${isC ? "PAGE_HUMAN, 0 lREACT" : "top up 0.05 lREACT"})`, rx],
+  ["5 reactive tx", isC ? "WatchdogRC verifies the prescription and emits PAGED_NO_SPEND, spent 0" : "WatchdogRC checks signer, caps and cooldown, then pays the patient with SYSTEM.depositTo inside react()", verdict],
+  ["6 callback", isC ? "CaseBoard.recordOutcome (status 3 human needed, spent 0)" : "CaseBoard.recordOutcome (status 2 treated, spent 0.05)", outcome],
+];
+if (isC) {
+  const cronOff = need(r.find((x) => x.event === "Watching" && x.time > outcome.time), "Cron off");
+  steps.push(["7 operator cleanup", "WatchdogRC.setCron(false)", cronOff]);
+} else {
+  const ping2 = need(r.find((x) => x.event === "Ping" && x.time >= verdict.time), "Ping after refill");
+  const pong2 = need(r.find((x) => x.event === "Pong" && x.detail === ping2.detail), "Pong after refill");
+  const closed = mine("CaseClosed");
+  steps.push(
+    ["7 origin event", `Ping ${ping2.detail} after the refill`, ping2],
+    ["8 callback", `PatientRC answers again: DemoDest.pong (Pong ${pong2.detail})`, pong2],
+    ["9 callback", `WatchdogRC saw the Pong and closed the case: CaseBoard.closeCase (${/recovery \d+ s/.exec(closed.detail)[0]})`, closed],
+  );
+}
+const stepTable = steps.map(([n, w, x]) => `| ${n} | ${w} | ${t(x)} | ${x.chain} | ${link(x)} |`).join("\n");
 const file = path.join(root, "README.md");
 let md = fs.readFileSync(file, "utf8");
 const put = (name, body) => {
@@ -51,7 +63,7 @@ const put = (name, body) => {
   if (!re.test(md)) throw new Error("markers not found: " + name);
   md = md.replace(re, (_, a, b) => a + body + "\n" + b);
 };
-put("ADDR", "| Contract | Address |\n|---|---|\n" + addr);
-put("STEPS", "| Step | What happened | Time (UTC) | Chain | Transaction |\n|---|---|---|---|---|\n" + steps);
+put(marker + "ADDR", "| Contract | Address |\n|---|---|\n" + addr);
+put(marker + "STEPS", "| Step | What happened | Time (UTC) | Chain | Transaction |\n|---|---|---|---|---|\n" + stepTable);
 fs.writeFileSync(file, md);
 console.log(`README tables rewritten for case ${id} (${r.length} rows in the log)`);

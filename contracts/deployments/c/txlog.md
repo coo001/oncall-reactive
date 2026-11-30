@@ -1,0 +1,11 @@
+| # | time (UTC) | +s | chain | contract | event | detail | tx |
+|---|---|---|---|---|---|---|---|
+| 1 | 2026-11-30T11:11:27Z | 0 | Reactive Lasna | WatchdogRC | Watching |  | [0x2f0bcd1c…](https://lasna.reactscan.net/tx/0x2f0bcd1cf3f1175f680b63f8a9a5d5a345c95c20b337d7acfa9fbcd0b7b0506c) |
+| 2 | 2026-11-30T11:13:12Z | 105 | Ethereum Sepolia | DemoOrigin | Ping | n=1 | [0xe47d1060…](https://sepolia.etherscan.io/tx/0xe47d1060945ae79a4cf09790c4ee3c03e1438e9d09bfa58c9e38977c40298af4) |
+| 3 | 2026-11-30T11:17:52Z | 385 | Reactive Lasna | System (for WatchdogRC) | CallbackRequest | to chain 11155111, from 0xef51cfca2f894cf31f3feae2298e7623622ddd38, recipient 0x3b2bd10c06884897fcfae60431bd0e4add74fa7b | [0xc2b4699a…](https://lasna.reactscan.net/tx/0xc2b4699a12fb1d4aeb1a266b17b4068365ee0cb317861108f6a3057b7eb6ade9) |
+| 4 | 2026-11-30T11:18:12Z | 405 | Ethereum Sepolia | CaseBoard | CaseOpened | case 1, pings 1, pongs 0 | [0x5001e4c5…](https://sepolia.etherscan.io/tx/0x5001e4c5a76d10e6cc775984ede82be85baf8b38a9b9001e6832736cd5832676) |
+| 5 | 2026-11-30T11:19:12Z | 465 | Reactive Lasna | WatchdogRC | Verdict | case 1, status 3, PAGED_NO_SPEND, spent 0 | [0xeb0cae85…](https://lasna.reactscan.net/tx/0xeb0cae85d224aa4ed103d34d5ee081165e1a58c6cdaadf589eeda13a3d0748b9) |
+| 6 | 2026-11-30T11:19:12Z | 465 | Reactive Lasna | System (for WatchdogRC) | CallbackRequest | to chain 11155111, from 0xef51cfca2f894cf31f3feae2298e7623622ddd38, recipient 0x3b2bd10c06884897fcfae60431bd0e4add74fa7b | [0xeb0cae85…](https://lasna.reactscan.net/tx/0xeb0cae85d224aa4ed103d34d5ee081165e1a58c6cdaadf589eeda13a3d0748b9) |
+| 7 | 2026-11-30T11:19:12Z | 465 | Ethereum Sepolia | CaseBoard | Prescription | case 1, FILTER_MISMATCH, action 3, amount 0 | [0xd357c29c…](https://sepolia.etherscan.io/tx/0xd357c29cab14c809489b55641a75617be3071e3623b7c849727a479a8d3d3261) |
+| 8 | 2026-11-30T11:19:36Z | 489 | Ethereum Sepolia | CaseBoard | Outcome | case 1, status 3, PAGED_NO_SPEND, spent 0 | [0x411fed8d…](https://sepolia.etherscan.io/tx/0x411fed8daa8dc5c981b096cf53aa9e6a9b81f5a144d2a48ef1beb131ae3d980a) |
+| 9 | 2026-11-30T11:20:07Z | 520 | Reactive Lasna | WatchdogRC | Watching |  | [0x4a56ffa2…](https://lasna.reactscan.net/tx/0x4a56ffa22551e397daa98a2c9052ed37ac1126bbbaee52494e34e09d272ee6d2) |

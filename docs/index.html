@@ -26,8 +26,10 @@ h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute
 table{border-collapse:collapse;width:100%}
 th{font-size:12px;text-align:left;color:var(--mute);font-weight:600;padding:6px 10px 6px 0;border-bottom:1px solid var(--line)}
 td{padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
-.addr td:first-child{width:38%}
-.cases{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.table-scroll{overflow-x:auto}
+.addr td:first-child{width:15%}
+.cases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:650px){.cases{grid-template-columns:1fr}}
 .case{all:unset;display:block;cursor:pointer;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);padding:14px 16px;border-radius:4px}
 .case[aria-pressed="true"]{border-color:var(--ink);border-left-color:var(--ink)}
 .case .n{font-size:20px;font-weight:700}
@@ -70,15 +72,15 @@ footer{margin-top:40px;border-top:1px solid var(--line);padding-top:14px;font-si
   <nav class="links" id="links"></nav>
 </header>
 
-<h2>Contracts</h2>
-<table class="addr" id="addr"></table>
-
 <h2>Cases</h2>
 <div class="cases" id="cases"></div>
 
 <div id="detail"></div>
 
-<details id="alllog"><summary>Every collected event, in time order</summary><div id="allrows"></div></details>
+<h2>Contracts</h2>
+<div class="table-scroll"><table class="addr" id="addr"></table></div>
+
+<details id="alllog"><summary>Every collected event, in time order</summary><div class="table-scroll" id="allrows"></div></details>
 
 <footer id="foot"></footer>
 </div>

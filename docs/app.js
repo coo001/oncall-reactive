@@ -35,16 +35,20 @@ function describe(r) {
   return [r.event, r.detail];
 }
 
-// Rows that belong to one case: from the Ping nobody answered up to CaseClosed.
+// Keep the case in its own deployment, from the unanswered Ping to recovery or escalation.
 function sliceCase(rows, id) {
-  const open = rows.findIndex((r) => r.event === "CaseOpened" && r.detail.startsWith(`case ${id},`));
+  const isCase = (r) => r.detail.startsWith(`case ${id},`);
+  const open = rows.findIndex((r) => r.event === "CaseOpened" && isCase(r));
   if (open < 0) return null;
   const pings = Number(/pings (\d+)/.exec(rows[open].detail)[1]);
   let a = rows.findIndex((r) => r.event === "Ping" && r.detail === `n=${pings}`);
   if (a < 0 || a > open) a = open;
-  let b = rows.findIndex((r) => r.event === "CaseClosed" && r.detail.startsWith(`case ${id},`));
-  if (b < 0) b = rows.length - 1;
-  return { rows: rows.slice(a, b + 1), opened: rows[open], closed: rows[b].event === "CaseClosed" ? rows[b] : null };
+  const closed = rows.findIndex((r) => r.event === "CaseClosed" && isCase(r));
+  const paged = rows.findIndex((r) => r.event === "Outcome" && isCase(r) && r.detail.includes(", status 3,"));
+  const b = (closed >= 0 ? closed : paged >= 0 ? paged : rows.length - 1);
+  // A prescription can share its block timestamp with the Lasna reaction it triggered.
+  const timeline = rows.slice(a, b + 1).sort((x, y) => x.time - y.time || Number(y.event === "Prescription") - Number(x.event === "Prescription"));
+  return { rows: timeline, opened: rows[open], closed: rows[closed], paged: rows[paged] };
 }
 
 async function onChainCase(board, id) {
@@ -88,69 +92,86 @@ function renderDecision(ev) {
     <dt>result</dt><dd><span class="tag ${v.final.guard === "ok" ? "ok" : "bad"}">${esc(v.final.guard)}</span> <span class="mono">${esc(v.final.action)} ${esc(v.final.code)}</span>, ${react(v.final.amountWei)} lREACT</dd>${rule}</dl></div>`;
 }
 
-async function showCase(S, c) {
-  for (const b of document.querySelectorAll(".case")) b.setAttribute("aria-pressed", String(Number(b.dataset.id) === c.id));
+const caseLabel = (c) => `Scenario ${c.scenario.toUpperCase()} · Case ${c.id}`;
+const caseKey = (c) => `${c.scenario}-${c.id}`;
+
+function showCase(c) {
+  for (const b of document.querySelectorAll(".case")) b.setAttribute("aria-pressed", String(b.dataset.case === caseKey(c)));
   const sl = c.slice;
   const receipt = c.receipt;
-  $("detail").innerHTML = `<h2>Case ${c.id}: timeline on both chains</h2>
+  $("detail").innerHTML = `<h2>${caseLabel(c)} · Timeline on both chains</h2>
   <div class="detail"><div>${sl ? renderTimeline(sl) : "<p>No collected events for this case.</p>"}</div>
   <div>${renderDecision(c.evidence)}
     <div class="box"><h3>${c.evidence.engine ? "4. " : ""}Check the evidence file against the chain</h3>
       <dl class="kv"><dt>file</dt><dd><a href="data/${c.meta.evidence}" target="_blank" rel="noopener">${c.meta.evidence}</a>${c.meta.agentLog ? ` · <a href="data/${c.meta.agentLog}" target="_blank" rel="noopener">agent log</a>` : ""}</dd>
       <dt>keccak256 of the file</dt><dd class="mono">${c.fileHash}</dd>
       ${receipt ? `<dt>hash the agent signed</dt><dd class="mono">${esc(receipt.evidenceHash)}</dd>` : ""}
+      <dt>CaseBoard</dt><dd>${addrLink(c.run.origin.chainId, c.run.origin.caseBoard)}</dd>
       <dt>on CaseBoard now</dt><dd id="live" class="mono mute">not read yet</dd></dl>
       <p style="margin:10px 0 0"><button class="act" id="check">Read cases(${c.id}) from Sepolia</button> <span class="small">read-only eth_call to a public RPC, from your browser</span></p></div>
   </div></div>`;
-  $("check").onclick = async () => {
-    const btn = $("check"); btn.disabled = true; $("live").textContent = "reading…";
+  const btn = $("check"), live = $("live");
+  btn.onclick = async () => {
+    btn.disabled = true;
+    live.textContent = "reading…";
     try {
-      const oc = await onChainCase(S.origin.caseBoard, c.id);
+      const oc = await onChainCase(c.run.origin.caseBoard, c.id);
       const same = oc.evidenceHash.toLowerCase() === c.fileHash.toLowerCase();
       const [st, cls] = STATUS[oc.status] || ["?", "mute"];
-      $("live").className = "mono";
-      $("live").innerHTML = `${oc.evidenceHash} <span class="tag ${same ? "ok" : "bad"}">${same ? "matches the file" : "does not match"}</span><br><span class="small">status ${oc.status} <span class="${cls}">${st}</span>, code ${esc(oc.code)}, ${esc(ACTION[oc.action] || oc.action)}, spent ${react(oc.spent)} lREACT, last reason ${esc(oc.lastReason)}, recovery ${oc.recoverySeconds} s</span>`;
+      live.className = "mono";
+      live.innerHTML = `${oc.evidenceHash} <span class="tag ${same ? "ok" : "bad"}">${same ? "matches the file" : "does not match"}</span><br><span class="small">status ${oc.status} <span class="${cls}">${st}</span>, code ${esc(oc.code)}, ${esc(ACTION[oc.action] || oc.action)}, spent ${react(oc.spent)} lREACT, last reason ${esc(oc.lastReason)}${oc.recoverySeconds ? `, recovery ${oc.recoverySeconds} s` : ""}</span>`;
     } catch (err) {
-      $("live").textContent = "could not read: " + err.message + ". Use the CaseBoard link above on Etherscan instead.";
+      live.textContent = "could not read: " + err.message + ". Use the CaseBoard link above on Etherscan.";
     }
     btn.disabled = false;
   };
 }
 
 async function main() {
-  const [manifest, origin, reactive, txlog] = await Promise.all(["manifest.json", "origin.json", "reactive.json", "txlog.json"].map(getJson));
-  const S = { origin, reactive, rows: txlog.rows };
-  $("links").innerHTML = `${REPO ? `<a href="${REPO}">Repository</a>` : ""}<a href="${EX[11155111]}address/${origin.caseBoard}" target="_blank" rel="noopener">CaseBoard on Etherscan</a><a href="${EX[5318007]}address/${reactive.watchdogRC}" target="_blank" rel="noopener">WatchdogRC on Reactscan</a>`;
-  $("addr").innerHTML = `<tr><th>Contract</th><th>Chain</th><th>Address</th></tr>` + [
-    ["WatchdogRC, the reactive contract that watches and pays", 5318007, reactive.watchdogRC],
-    ["PatientRC, the reactive contract being watched", 5318007, reactive.patientRC],
-    ["CaseBoard, callback target and public record", 11155111, origin.caseBoard],
-    ["DemoOrigin, emits Ping", 11155111, origin.demoOrigin],
-    ["DemoDest, receives the Pong callback", 11155111, origin.demoDest],
-  ].map(([n, c, a]) => `<tr><td>${n}</td><td><span class="tag ${c === 5318007 ? "las" : "sep"}">${c === 5318007 ? "Reactive Lasna" : "Ethereum Sepolia"}</span></td><td>${addrLink(c, a)}</td></tr>`).join("");
+  const manifest = await getJson("manifest.json");
+  const runs = await Promise.all(manifest.deployments.map(async (run) => {
+    const prefix = run.dataDir ? run.dataDir + "/" : "";
+    const [origin, reactive, txlog] = await Promise.all(["origin.json", "reactive.json", "txlog.json"].map((file) => getJson(prefix + file)));
+    return { ...run, origin, reactive, txlog };
+  }));
+  const byScenario = new Map(runs.map((run) => [run.scenario, run]));
+  $("links").innerHTML = `<a href="${REPO}">Repository</a>`;
+  $("addr").innerHTML = `<tr><th>Contract</th><th>Chain</th>${runs.map((run) => `<th>Scenario ${run.scenario.toUpperCase()}</th>`).join("")}</tr>` + [
+    ["WatchdogRC", "reactive", "watchdogRC"],
+    ["PatientRC", "reactive", "patientRC"],
+    ["CaseBoard", "origin", "caseBoard"],
+    ["DemoOrigin", "origin", "demoOrigin"],
+    ["DemoDest", "origin", "demoDest"],
+  ].map(([name, side, field]) => `<tr><td>${name}</td><td><span class="tag ${side === "reactive" ? "las" : "sep"}">${side === "reactive" ? "Reactive Lasna" : "Ethereum Sepolia"}</span></td>${runs.map((run) => `<td>${addrLink(run[side].chainId, run[side][field])}</td>`).join("")}</tr>`).join("");
 
-  const cases = [];
-  for (const meta of manifest.cases) {
-    const bytes = await getBytes(meta.evidence);
+  const cases = await Promise.all(manifest.cases.map(async (meta) => {
+    const [bytes, receipt] = await Promise.all([getBytes(meta.evidence), meta.receipt ? getJson(meta.receipt) : null]);
     const evidence = JSON.parse(new TextDecoder().decode(bytes));
-    const receipt = meta.receipt ? await getJson(meta.receipt) : null;
-    cases.push({ id: meta.id, meta, evidence, receipt, fileHash: keccak256(bytes), slice: sliceCase(S.rows, meta.id) });
-  }
+    const run = byScenario.get(meta.scenario);
+    return { id: meta.id, scenario: meta.scenario, run, meta, evidence, receipt, fileHash: keccak256(bytes), slice: sliceCase(run.txlog.rows, meta.id) };
+  }));
+  const featured = (c) => c.id === c.run.featuredCase;
+  cases.sort((a, b) => Number(featured(b)) - Number(featured(a)) || a.scenario.localeCompare(b.scenario) || a.id - b.id);
   $("cases").innerHTML = cases.map((c) => {
     const ev = c.evidence, fin = ev.verdict?.final || ev;
     const closed = c.slice?.closed;
     const by = ev.engine ? (ev.engine.kind === "llm" ? `model ${ev.engine.model}` : "rule table (model failed)") : "a person (wiring test)";
-    const st = closed ? `<span class="tag ok">recovered</span>` : `<span class="tag warn">not closed in the log</span>`;
-    return `<button class="case" data-id="${c.id}" aria-pressed="false"><span class="n">Case ${c.id}</span> ${st}
+    const st = closed ? `<span class="tag ok">recovered</span>` : c.slice?.paged ? `<span class="tag warn">human needed</span>` : `<span class="tag warn">open</span>`;
+    return `<button class="case" data-case="${caseKey(c)}" aria-pressed="false"><span class="n">${caseLabel(c)}</span> ${st}
       <dl><dt>decided by</dt><dd>${esc(by)}</dd><dt>diagnosis</dt><dd class="mono">${esc(fin.code)}</dd><dt>treatment</dt><dd><span class="mono">${esc(fin.action)}</span>, ${react(fin.amountWei)} lREACT</dd>
-      <dt>recovery</dt><dd>${closed ? esc(/recovery (\d+ s)/.exec(closed.detail)?.[1] || "") + ", recorded on-chain" : "n/a"}</dd><dt>opened</dt><dd>${c.slice ? new Date(c.slice.opened.time * 1000).toISOString().replace("T", " ").slice(0, 19) + " UTC" : "n/a"}</dd></dl></button>`;
+      ${closed ? `<dt>recovery</dt><dd>${esc(/recovery (\d+ s)/.exec(closed.detail)?.[1] || "")}, recorded on-chain</dd>` : ""}
+      ${c.slice?.paged ? `<dt>outcome</dt><dd class="mono">${esc(c.slice.paged.detail.split(", ").slice(2).join(" · ").replace(/spent (\d+)/, (_, w) => `${react(w)} lREACT spent`))}</dd>` : ""}
+      <dt>opened</dt><dd>${c.slice ? new Date(c.slice.opened.time * 1000).toISOString().replace("T", " ").slice(0, 19) + " UTC" : "n/a"}</dd></dl></button>`;
   }).join("");
-  for (const b of document.querySelectorAll(".case")) b.onclick = () => showCase(S, cases.find((c) => c.id === Number(b.dataset.id)));
-  const want = Number(new URLSearchParams(location.search).get("case"));
-  await showCase(S, cases.find((c) => c.id === want) || cases[cases.length - 1]);
+  for (const b of document.querySelectorAll(".case")) b.onclick = () => showCase(cases.find((c) => caseKey(c) === b.dataset.case));
+  const query = new URLSearchParams(location.search);
+  const scenario = query.get("scenario")?.toLowerCase() || "a";
+  const want = Number(query.get("case") || byScenario.get(scenario)?.featuredCase);
+  showCase(cases.find((c) => c.scenario === scenario && c.id === want) || cases[0]);
 
-  $("allrows").innerHTML = `<table><tr><th>#</th><th>UTC</th><th>Chain</th><th>Contract</th><th>Event</th><th>Detail</th><th>Tx</th></tr>` + S.rows.map((r, i) =>
-    `<tr><td class="mono">${i + 1}</td><td class="mono">${new Date(r.time * 1000).toISOString().slice(5, 19).replace("T", " ")}</td><td><span class="tag ${r.chainId === 5318007 ? "las" : "sep"}">${esc(r.chain)}</span></td><td>${esc(r.contract)}</td><td>${esc(r.event)}</td><td class="small">${esc(r.detail)}</td><td class="mono">${txLink(r.chainId, r.tx)}</td></tr>`).join("") + "</table>";
-  $("foot").innerHTML = `Data collected from chain logs by <span class="mono">scripts/collect.mjs</span> at ${esc(txlog.collectedAt || "")}; page data built ${esc(manifest.builtAt)}. Testnets only: Ethereum Sepolia (11155111) and Reactive Lasna (5318007). The patient is a demo contract.`;
+  const allRows = runs.flatMap((run) => run.txlog.rows.map((row) => ({ ...row, scenario: run.scenario }))).sort((a, b) => a.time - b.time);
+  $("allrows").innerHTML = `<table><tr><th>#</th><th>UTC</th><th>Scenario</th><th>Chain</th><th>Contract</th><th>Event</th><th>Detail</th><th>Tx</th></tr>` + allRows.map((r, i) =>
+    `<tr><td class="mono">${i + 1}</td><td class="mono">${new Date(r.time * 1000).toISOString().slice(5, 19).replace("T", " ")}</td><td>${r.scenario.toUpperCase()}</td><td><span class="tag ${r.chainId === 5318007 ? "las" : "sep"}">${esc(r.chain)}</span></td><td>${esc(r.contract)}</td><td>${esc(r.event)}</td><td class="small">${esc(r.detail)}</td><td class="mono">${txLink(r.chainId, r.tx)}</td></tr>`).join("") + "</table>";
+  $("foot").innerHTML = `Data built ${esc(manifest.builtAt)} from Ethereum Sepolia and Reactive Lasna logs. ${runs.map((run) => `Scenario ${run.scenario.toUpperCase()} collected ${esc(run.txlog.collectedAt)}.`).join(" ")}`;
 }
 main().catch((e) => { $("detail").innerHTML = `<p class="bad">Could not load data: ${esc(e.message)}</p>`; });

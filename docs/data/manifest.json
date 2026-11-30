@@ -1,17 +1,38 @@
 {
-  "builtAt": "2026-11-28T23:26:49.639Z",
+  "builtAt": "2026-11-30T11:24:36.556Z",
+  "deployments": [
+    {
+      "scenario": "a",
+      "dataDir": "",
+      "featuredCase": 2
+    },
+    {
+      "scenario": "c",
+      "dataDir": "c",
+      "featuredCase": 1
+    }
+  ],
   "cases": [
     {
+      "scenario": "a",
       "id": 1,
       "evidence": "cases/1.json",
       "receipt": null,
       "agentLog": null
     },
     {
+      "scenario": "a",
       "id": 2,
       "evidence": "cases/2.json",
       "receipt": "cases/2.receipt.json",
       "agentLog": "cases/agent_case2.log"
+    },
+    {
+      "scenario": "c",
+      "id": 1,
+      "evidence": "cases/c/1.json",
+      "receipt": "cases/c/1.receipt.json",
+      "agentLog": "cases/c/agent_caseC.log"
     }
   ]
 }

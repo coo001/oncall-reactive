@@ -1,0 +1,8 @@
+2026-11-30T11:18:56.271Z watching CaseBoard 0x3b2Bd10c06884897FCfaE60431bd0e4adD74fA7b from block 12243143; MCP https://mcp.rnk.dev/mcp; engine llm gemini-3.5-flash-lite then gemini-3.5-flash
+2026-11-30T11:18:57.303Z case 1 opened for patient 0x8070bf610852e3ecc9d3efc94b04595efe262d6f (pings 1, pongs 0); asking Reactive MCP
+2026-11-30T11:19:08.281Z   MCP get_rc_health: HEALTHY (proven)
+2026-11-30T11:19:08.281Z   MCP list_subscriptions: OK_SUBSCRIBED (proven)
+2026-11-30T11:19:08.281Z   MCP trace_origin_event: FILTER_MISMATCH (proven)
+2026-11-30T11:19:09.674Z   model gemini-3.5-flash-lite: answered (1 call)
+2026-11-30T11:19:09.700Z case 1: llm says PAGE_HUMAN FILTER_MISMATCH amount 0 (guard: ok); evidence 0xf6ed72fc034e47a2823343fc6922d9c32cd3645434c839f7734ee4c157d11d4b
+2026-11-30T11:19:14.810Z case 1: prescription posted, tx 0xd357c29cab14c809489b55641a75617be3071e3623b7c849727a479a8d3d3261

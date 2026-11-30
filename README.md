@@ -11,7 +11,55 @@ Track: Reactive Meets AI. Network: Reactive Lasna (5318007) with Ethereum Sepoli
 <!-- LINKS: add the dashboard (GitHub Pages) and demo video URLs here when they are published -->
 Dashboard: https://coo001.github.io/oncall-reactive/ (source [`docs/`](docs/index.html)) (static, reads the case files in this repository and checks them against Sepolia from your browser).
 
-## For judges: the full loop on testnet (case 2, 2026-11-28, decided by a model)
+## For judges · Two model decisions on testnet
+
+| Run | Reactive MCP diagnosis | Model prescription | Recorded outcome |
+|---|---|---|---|
+| [Scenario A · Case 2](#scenario-a--case-2-2026-11-28) | `IN_DEBT_BLOCKED` | `TOP_UP`, 0.05 lREACT | `TOPPED_UP`, recovered in 70 s |
+| [Scenario C · Case 1](#scenario-c--case-1-2026-11-30) | `FILTER_MISMATCH` | `PAGE_HUMAN`, 0 lREACT | `PAGED_NO_SPEND`, human needed, 0 lREACT spent on treatment |
+
+### Scenario C · Case 1 (2026-11-30)
+
+This deployment has its own CaseBoard and five contracts. The patient was subscribed to the wrong Ping topic.
+Reactive MCP returned `HEALTHY` with a `FUNDED` finding, `OK_SUBSCRIBED`, and `FILTER_MISMATCH` (proven).
+One call to `gemini-3.5-flash-lite` chose `PAGE_HUMAN` and amount 0. The guard accepted it, the Lasna
+watchdog emitted `PAGED_NO_SPEND`, and Sepolia recorded status 3 (human needed) and `spent = 0`.
+
+<!-- C-ADDR:START -->
+| Contract | Address |
+|---|---|
+| WatchdogRC (reactive, Lasna) | [`0xEF51cfCA2f894cf31f3FEaE2298E7623622dDD38`](https://lasna.reactscan.net/address/0xEF51cfCA2f894cf31f3FEaE2298E7623622dDD38) |
+| PatientRC (reactive, Lasna, the contract being watched) | [`0x8070Bf610852e3ecC9d3EFc94B04595EFE262D6F`](https://lasna.reactscan.net/address/0x8070Bf610852e3ecC9d3EFc94B04595EFE262D6F) |
+| CaseBoard (callback target, Sepolia) | [`0x3b2Bd10c06884897FCfaE60431bd0e4adD74fA7b`](https://sepolia.etherscan.io/address/0x3b2Bd10c06884897FCfaE60431bd0e4adD74fA7b) |
+| DemoOrigin (emits Ping, Sepolia) | [`0x4dd2D3f587832E01907b61CB0Af1aCebf25129Df`](https://sepolia.etherscan.io/address/0x4dd2D3f587832E01907b61CB0Af1aCebf25129Df) |
+| DemoDest (receives the Pong callback, Sepolia) | [`0xdE355C0717F5402e54869D1e5D4b82EAAaDa9A66`](https://sepolia.etherscan.io/address/0xdE355C0717F5402e54869D1e5D4b82EAAaDa9A66) |
+<!-- C-ADDR:END -->
+
+<!-- C-STEPS:START -->
+| Step | What happened | Time (UTC) | Chain | Transaction |
+|---|---|---|---|---|
+| 1 origin event | Ping n=1 on DemoOrigin. The patient's topic filter misses the event | 11:13:12 | Ethereum Sepolia | [`0xe47d1060945ae79a4cf09790c4ee3c03e1438e9d09bfa58c9e38977c40298af4`](https://sepolia.etherscan.io/tx/0xe47d1060945ae79a4cf09790c4ee3c03e1438e9d09bfa58c9e38977c40298af4) |
+| 2 reactive tx | WatchdogRC Cron100 tick: a Ping unanswered for 180 s, opens case 1 and requests a callback | 11:17:52 | Reactive Lasna | [`0xc2b4699a12fb1d4aeb1a266b17b4068365ee0cb317861108f6a3057b7eb6ade9`](https://lasna.reactscan.net/tx/0xc2b4699a12fb1d4aeb1a266b17b4068365ee0cb317861108f6a3057b7eb6ade9) |
+| 3 callback | CaseBoard.openCase lands on Sepolia (CaseOpened) | 11:18:12 | Ethereum Sepolia | [`0x5001e4c5a76d10e6cc775984ede82be85baf8b38a9b9001e6832736cd5832676`](https://sepolia.etherscan.io/tx/0x5001e4c5a76d10e6cc775984ede82be85baf8b38a9b9001e6832736cd5832676) |
+| 4 prescription | The agent posts the prescription the model chose: CaseBoard.submitRx (FILTER_MISMATCH, PAGE_HUMAN, 0 lREACT) | 11:19:12 | Ethereum Sepolia | [`0xd357c29cab14c809489b55641a75617be3071e3623b7c849727a479a8d3d3261`](https://sepolia.etherscan.io/tx/0xd357c29cab14c809489b55641a75617be3071e3623b7c849727a479a8d3d3261) |
+| 5 reactive tx | WatchdogRC verifies the prescription and emits PAGED_NO_SPEND, spent 0 | 11:19:12 | Reactive Lasna | [`0xeb0cae85d224aa4ed103d34d5ee081165e1a58c6cdaadf589eeda13a3d0748b9`](https://lasna.reactscan.net/tx/0xeb0cae85d224aa4ed103d34d5ee081165e1a58c6cdaadf589eeda13a3d0748b9) |
+| 6 callback | CaseBoard.recordOutcome (status 3 human needed, spent 0) | 11:19:36 | Ethereum Sepolia | [`0x411fed8daa8dc5c981b096cf53aa9e6a9b81f5a144d2a48ef1beb131ae3d980a`](https://sepolia.etherscan.io/tx/0x411fed8daa8dc5c981b096cf53aa9e6a9b81f5a144d2a48ef1beb131ae3d980a) |
+| 7 operator cleanup | WatchdogRC.setCron(false) | 11:20:07 | Reactive Lasna | [`0x4a56ffa22551e397daa98a2c9052ed37ac1126bbbaee52494e34e09d272ee6d2`](https://lasna.reactscan.net/tx/0x4a56ffa22551e397daa98a2c9052ed37ac1126bbbaee52494e34e09d272ee6d2) |
+<!-- C-STEPS:END -->
+
+Block timestamps put the unanswered Ping 280 s before the Lasna case opened, with another 20 s to the Sepolia
+`CaseOpened` callback. The prescription followed 60 s later. Its Lasna reaction shared the same UTC second,
+and the Sepolia `Outcome` followed 24 s later.
+
+Before the Ping, the operator [funded the patient with 0.2 lREACT](https://lasna.reactscan.net/tx/0x57132f1d26eab667e02c1e5f089c52e31168c15cfeb2a789a25afc376432b1ae)
+as setup. The watchdog's balance fell from 0.4174101 to 0.4009199 lREACT around the prescription, about
+0.0165 lREACT in reaction fees. The automated treatment transferred 0 lREACT to the patient.
+
+[Chain event log](contracts/deployments/c/txlog.md) · [Evidence](cases/c/1.json) · [Agent log](cases/c/agent_caseC.log).
+The evidence file's keccak256 is `0xf6ed72fc034e47a2823343fc6922d9c32cd3645434c839f7734ee4c157d11d4b`,
+which matches `cases(1).evidenceHash` on C's CaseBoard.
+
+### Scenario A · Case 2 (2026-11-28)
 
 In this case the treatment was chosen by `gemini-3.5-flash-lite` from live Reactive MCP output, signed by the agent,
 and re-verified and executed by the reactive contract. Nobody typed the prescription.
@@ -72,10 +120,8 @@ All 46 collected events of both runs in time order, generated from chain logs by
   180 s the watchdog hands the treated case to a human (`ESCALATE_STILL_DOWN`); that happened in case 1.
 - The Ping that went unanswered (step 1) was never answered later. A reactive contract in debt does not replay
   the events it missed.
-- This is the only live case decided by a model so far. Case 1 (rows 8 to 22 of the log) was a wiring test with a
+- Case 1 on the scenario A deployment (rows 8 to 22 of the log) was a wiring test with a
   prescription typed by a person, and [cases/1.json](cases/1.json) says so.
-- A live case where the model picks `PAGE_HUMAN` (a patient subscribed to the wrong topic, scenario C) has not been
-  run on testnet yet. See [Limits](#limits).
 
 ### Measured timings (case 2, Ethereum Sepolia with 12 s blocks)
 
@@ -163,7 +209,7 @@ jq '.engine | {kind, model, promptSha256, attempts, usage, rawOutput}' cases/2.j
 jq '.verdict' cases/2.json
 ```
 
-The dashboard does the first two steps in the browser (the "Read cases(2) from Sepolia" button).
+The dashboard reads the selected case's board and compares the hash with its evidence file.
 
 On the explorers, using the table above:
 
@@ -187,7 +233,7 @@ reactive-lib-omni are submodules under `contracts/lib`).
 ```
 cd contracts && forge test                                  # 21 tests, mock system contract
 DEPLOYER=<any address> scripts/rehearse-fork.sh             # deploy + scenario A on local forks, sends nothing
-node --test agent/decide.test.mjs                           # 7 tests of the rule table and the guard (no network)
+node --test agent/decide.test.mjs                           # 9 tests of the rule table and the guard (no network)
 scripts/rehearse-agent.sh                                   # agent loop on local forks, one real model call
 DEPLOYER=<any address> scripts/rehearse-c.sh                # scenario C (wrong topic) on local forks, one model call
 node scripts/mcp-check.mjs <rc> [origin tx hash]            # read-only: what Reactive MCP says about a contract
@@ -207,7 +253,8 @@ node agent/agent.mjs
 Deploying your own copy: `contracts/script/Deploy.s.sol` (DeployOrigin on Sepolia, DeployReactive on Lasna,
 LinkBoard on Sepolia). Addresses are written to `contracts/deployments/`. After a run,
 `ORIGIN_RPC=<sepolia rpc> node scripts/collect.mjs` rebuilds the event log from chain data and
-`CASE=<id> node scripts/readme-tables.mjs` rewrites the tables at the top of this file.
+`CASE=<id> node scripts/readme-tables.mjs` rewrites the scenario A tables. For C, set
+`DEPLOYMENTS_DIR=contracts/deployments/c` when collecting, then use `SCENARIO=c node scripts/readme-tables.mjs`.
 
 | Path | What it is |
 |---|---|
@@ -226,32 +273,27 @@ LinkBoard on Sepolia). Addresses are written to `contracts/deployments/`. After 
 |---|---|
 | Contracts behave as specified (caps, cooldown, replay, expiry, wrong signer, wrong chain) | `forge test`, 21 tests with a mock system contract |
 | Full loop on real testnets, including depositTo from inside react() | Cases 1 and 2, 2026-11-28, hashes in the log |
-| A model making the decision on a live case, executed by the reactive contract | Case 2 above. One case, one model call |
-| Evidence hash on the board equals the published file | `cast keccak` and `cases(2)` read from Sepolia, also in the dashboard |
+| A model making the decision on a live case, executed by the reactive contract | A case 2 and C case 1, one model call per signed prescription |
+| Evidence hash on the board equals the published file | `cast keccak` and `cases(2)` on A's board or `cases(1)` on C's board, also in the dashboard |
 | Agent refuses to sign without MCP or without a model | `scripts/rehearse-agent.sh` on local forks (steps 2a, 2b) |
 | Guard stops an invented code and an over-cap amount | same rehearsal (2c), with a canned reply, not a model |
 | Rule table takes over only when the model endpoint is down, and is labelled | same rehearsal (2d) |
-| Fallback rule table tops up the debt case and pages a human on a filter mismatch | `node --test agent/decide.test.mjs`, 7 tests, case 2's input as fixture |
-| Scenario C wiring: own set of contracts, model call, signed PAGE_HUMAN, watchdog verdict `PAGED_NO_SPEND`, balances unchanged | `scripts/rehearse-c.sh` on local forks. The MCP input there is not the testnet one (see Limits) |
-| Model picks PAGE_HUMAN for a wrong-topic patient, watchdog spends nothing (scenario C) | not done on testnet yet |
+| Fallback rule table tops up on a funding finding and pages a human on a filter mismatch | `node --test agent/decide.test.mjs`, 9 tests, including both model-decided testnet inputs |
+| Model picks PAGE_HUMAN for a wrong-topic patient and the watchdog spends 0 on treatment | Scenario C above, Lasna `PAGED_NO_SPEND` and Sepolia `Outcome` |
 | On-chain refusals (bad signer, over cap, cooldown) on testnet | not done on testnet yet, covered by `forge test` only |
+
+## Known issues and fixes
+
+- The funding check in the decision guard, fallback and MCP checker used to flag `FUNDED` as a payment problem. It now excludes `FUNDED` and still detects `UNDERFUNDED`, with regression tests for both.
 
 ## Limits
 
-- One demo patient and two cases. The patient is a contract written for this demo, and the only failure seen live
-  is running out of funds.
-- Scenario C is planned, not shown: a second patient subscribed to the wrong topic, where a refill would be wasted
-  and the expected outcome is `PAGED_NO_SPEND` with 0 spent. It needs its own five contracts (the board accepts
-  one watchdog, once). Until it runs on testnet, the PAGE_HUMAN path is backed by unit tests and by
-  `scripts/rehearse-c.sh`: there the model (one real call) chose PAGE_HUMAN and the forked watchdog spent 0, but
-  Reactive MCP looks at the live chain, where the fork-only patient does not exist, so the model saw
-  `NOT_A_CONTRACT` / `NO_SUBSCRIPTION` and not the mismatch verdict a deployed wrong-topic patient should get.
-  A read-only MCP query on a live event that the existing patient is not subscribed to returns `FILTER_MISMATCH`.
+- Two demo deployments cover three testnet cases and two failure modes, debt and a wrong topic.
 - The model runs off-chain. The chain can prove who signed, what was signed and that the limits held; it cannot
   prove that the published evidence file is what the model really saw. The file is public and hashed into the
   signature so anyone can re-run the same input.
-- `trace_origin_event` answered `cannot_prove` for the unanswered Ping; the decision rested on the two proven
-  findings.
+- In scenario A case 2, `trace_origin_event` answered `cannot_prove` for the unanswered Ping. The decision rested on
+  the two proven debt findings. Scenario C returned a proven `FILTER_MISMATCH`.
 - The watchdog pays for its own vigilance: about 0.016 lREACT per Cron100 tick on Lasna at the current base fee.
   The cron is switched off between demo runs.
 - Testnets only. Nothing here has been run on Reactive mainnet.

@@ -52,6 +52,33 @@ test("rule table: nothing found means page a human", () => {
   assert.equal(rules(f).action, "PAGE_HUMAN");
 });
 
+test("FUNDED: the live scenario C finding blocks a top-up and the fallback also pages", () => {
+  const caseC = JSON.parse(fs.readFileSync(new URL("../cases/c/1.json", import.meta.url), "utf8"));
+  const input = caseC.engine.input;
+  const health = input.mcp.find((m) => m.tool === "get_rc_health");
+  assert.ok(health.findings.some((f) => f.stage === "funding" && f.verdict === "FUNDED"));
+  assert.equal(fundingSeen(input), false);
+  const request = { code: "FUNDED", action: "TOP_UP", amountWei: "50000000000000000" };
+  const v = guard(request, caseC.verdict.allowedCodes, CAP, fundingSeen(input));
+  assert.deepEqual([v.action, v.amountWei, v.guard], ["PAGE_HUMAN", "0", "top-up without a funding finding in the MCP output"]);
+
+  // Isolate the funding finding so a filter mismatch cannot mask a fallback regression.
+  const fallback = rules({ ...input, mcp: [health] });
+  assert.deepEqual([fallback.action, fallback.amountWei], ["PAGE_HUMAN", "0"]);
+});
+
+test("UNDERFUNDED: a funding finding still allows a capped top-up", () => {
+  const input = clone(mismatchInput);
+  input.mcp.pop();
+  input.mcp[0].findings = [{ stage: "funding", verdict: "UNDERFUNDED" }];
+  assert.equal(fundingSeen(input), true);
+  const r = rules(input);
+  assert.deepEqual([r.action, r.code], ["TOP_UP", "UNDERFUNDED"]);
+  assert.ok(BigInt(r.amountWei) > 0n && BigInt(r.amountWei) <= CAP);
+  const codes = mcpCodes(input.mcp.map((result) => ({ ok: true, result })));
+  assert.equal(guard(r, codes, CAP, fundingSeen(input)).guard, "ok");
+});
+
 test("guard: a top-up is refused when the MCP output shows no payment problem", () => {
   const codes = mcpCodes(mismatchInput.mcp.map((m) => ({ ok: true, result: m })));
   const v = guard({ code: "FILTER_MISMATCH", action: "TOP_UP", amountWei: "50000000000000000" }, codes, CAP, fundingSeen(mismatchInput));

@@ -19,5 +19,5 @@ const h = await call("get_rc_health", { rc, network });
 if (h.data?.account) console.log(`  account: debt ${h.data.account.debt} reserves ${h.data.account.reserves}`);
 await call("list_subscriptions", { rc, network });
 if (tx) await call("trace_origin_event", { originChainId: Number(chain), txHash: tx, rc, network });
-const money = /DEBT|RESERVE|FUND|BLACKLIST/;
+const money = /^(?!FUNDED$).*(DEBT|RESERVE|FUND|BLACKLIST)/;
 process.exit(money.test(h.verdict || "") || (h.findings || []).some((f) => f.stage === "funding" && money.test(f.verdict || "")) ? 2 : 0);
