@@ -8,7 +8,7 @@ patient. If money cannot fix it, it spends nothing and pages a human.
 
 Track: Reactive Meets AI. Network: Reactive Lasna (5318007) with Ethereum Sepolia (11155111) as origin and destination.
 
-**Demo video (2:46):** https://youtu.be/6zmNrmlDGjM · **Live dashboard:** https://coo001.github.io/oncall-reactive/
+**Demo video (2:46):** https://youtu.be/6LHuUdHIqaE · **Live dashboard:** https://coo001.github.io/oncall-reactive/
 Dashboard: https://coo001.github.io/oncall-reactive/ (source [`docs/`](docs/index.html)) (static, reads the case files in this repository and checks them against Sepolia from your browser).
 
 ## For judges · Three model decisions on testnet
