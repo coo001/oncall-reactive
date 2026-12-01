@@ -8,7 +8,7 @@ patient. If money cannot fix it, it spends nothing and pages a human.
 
 Track: Reactive Meets AI. Network: Reactive Lasna (5318007) with Ethereum Sepolia (11155111) as origin and destination.
 
-**Demo video (2:47):** https://youtu.be/6zmNrmlDGjM · **Live dashboard:** https://coo001.github.io/oncall-reactive/
+**Demo video (2:46):** https://youtu.be/6zmNrmlDGjM · **Live dashboard:** https://coo001.github.io/oncall-reactive/
 Dashboard: https://coo001.github.io/oncall-reactive/ (source [`docs/`](docs/index.html)) (static, reads the case files in this repository and checks them against Sepolia from your browser).
 
 ## For judges · Two model decisions on testnet
@@ -252,17 +252,21 @@ match inputs and completions by job ID before using a missing completion to open
 
 1. **Select the events.** Record the Lasna patient address, the origin chain ID and emitter, and the callback
    emitter and its chain ID. Take one healthy run and compare the topic hashes from the ABI to the transaction
-   receipts. For an example workflow with an input event and a completion event, set the two constants in
-   [WatchdogRC.sol](contracts/src/WatchdogRC.sol). They drive both the subscriptions and the `react()` filters.
+   receipts. For a new watchdog deployment, edit these two declarations in
+   [WatchdogRC.sol](contracts/src/WatchdogRC.sol#L34-L35). Keep `PING_TOPIC0` for the input event the watchdog
+   should count and `PONG_TOPIC0` for the success event that confirms progress.
 
    ```solidity
    uint256 internal constant PING_TOPIC0 = uint256(keccak256("JobQueued(bytes32)"));
    uint256 internal constant PONG_TOPIC0 = uint256(keccak256("JobCompleted(bytes32)"));
    ```
 
-   Replace the example signatures with the canonical signatures for your contracts. If the callback event
-   lives on a different chain, add a `destChainId` to `Config`, subscribe to completion on that chain, and check
-   the chain ID in each `react()` branch. Keep `Prescription` and the CaseBoard callbacks on the board chain.
+   Substitute each event's canonical ABI signature (event name and parameter types, including every indexed
+   parameter's type). The constructor uses these hashes as subscription filters and `react()` checks the same
+   hashes before updating its counters. The archived deployments and their source at `859585f` use the
+   original Ping and Pong signatures. If the callback event lives on a different chain, add a `destChainId`
+   to `Config`, subscribe to completion on that chain, and check the chain ID in each `react()` branch.
+   Keep `Prescription` and the CaseBoard callbacks on the board chain.
 
 2. **Deploy a board and a watchdog.** Use [Deploy.s.sol](contracts/script/Deploy.s.sol) as a template.
    Deploy and fund a fresh `CaseBoard` on the origin chain with that chain's callback proxy and your diagnoser
