@@ -22,10 +22,12 @@ Dashboard: https://coo001.github.io/oncall-reactive/ (source [`docs/`](docs/inde
 ### Scenario C-note · Case 1 (2026-12-01)
 
 This Ethereum Sepolia and Reactive Lasna testnet run reused C's patient and Ping/Pong contracts and deployed
-a new CaseBoard and WatchdogRC. The operator checked the agent's preview and posted the signed prescription
-chosen by `gemini-3.5-flash-lite` in one call with a proven MCP `FILTER_MISMATCH`. The guard accepted
-`PAGE_HUMAN` with amount 0. The watchdog emitted `PAGED_NO_SPEND`, and the new board recorded status 3
-(human needed) and `spent = 0`.
+a new CaseBoard and WatchdogRC. With a proven MCP `FILTER_MISMATCH`, `gemini-3.5-flash-lite` chose
+`PAGE_HUMAN` with amount 0 in one call, and the agent's guard accepted it. The prescription used the agent's
+output unchanged, including its evidence hash. The operator only checked the dry-run preview and released
+the signed prescription. In [scenario A case 2](#scenario-a--case-2-2026-11-28), the agent posted the
+prescription automatically, 24 s after the Sepolia `CaseOpened` callback. The C-note watchdog emitted
+`PAGED_NO_SPEND`, and the new board recorded status 3 (human needed) and `spent = 0`.
 
 **Model diagnosis** (`humanNoteSource: model`)
 
@@ -47,7 +49,7 @@ chosen by `gemini-3.5-flash-lite` in one call with a proven MCP `FILTER_MISMATCH
 | 1 origin event | Ping n=2 on DemoOrigin. The patient's topic filter misses the event | 00:27:48 | Ethereum Sepolia | [`0x3922ab59b8132d714ad8057fcd68231ae8cbff8adb62207122cddb6046b0595b`](https://sepolia.etherscan.io/tx/0x3922ab59b8132d714ad8057fcd68231ae8cbff8adb62207122cddb6046b0595b) |
 | 2 reactive tx | WatchdogRC Cron100 tick: a Ping unanswered for 180 s, opens case 1 and requests a callback | 00:31:44 | Reactive Lasna | [`0x56c5f10c19f32a81743106c710eb784e9588deb7694fb4e1f4035f8fe91eecf4`](https://lasna.reactscan.net/tx/0x56c5f10c19f32a81743106c710eb784e9588deb7694fb4e1f4035f8fe91eecf4) |
 | 3 callback | CaseBoard.openCase lands on Sepolia (CaseOpened) | 00:32:00 | Ethereum Sepolia | [`0x1b84d46c75891acb12cb0297db5487400c17574f21bd686d3c8a32aa5573cafe`](https://sepolia.etherscan.io/tx/0x1b84d46c75891acb12cb0297db5487400c17574f21bd686d3c8a32aa5573cafe) |
-| 4 prescription | The operator posts the model's prescription after checking the agent's preview: CaseBoard.submitRx (FILTER_MISMATCH, PAGE_HUMAN, 0 lREACT) | 00:32:36 | Ethereum Sepolia | [`0x7d668356a5cc5f87ed8df0a0893e89f28b11e37d98333d44dc192b04238e9cbe`](https://sepolia.etherscan.io/tx/0x7d668356a5cc5f87ed8df0a0893e89f28b11e37d98333d44dc192b04238e9cbe) |
+| 4 prescription | CaseBoard.submitRx (FILTER_MISMATCH, PAGE_HUMAN, 0 lREACT). The operator checked the preview and posted the agent's prescription unchanged | 00:32:36 | Ethereum Sepolia | [`0x7d668356a5cc5f87ed8df0a0893e89f28b11e37d98333d44dc192b04238e9cbe`](https://sepolia.etherscan.io/tx/0x7d668356a5cc5f87ed8df0a0893e89f28b11e37d98333d44dc192b04238e9cbe) |
 | 5 reactive tx | WatchdogRC verifies the prescription and emits PAGED_NO_SPEND, spent 0 | 00:32:35 | Reactive Lasna | [`0x4b3e429dd7d7b6f9fdbae0c95152f5f719a60be932d31d041d79fcc9b1868d9b`](https://lasna.reactscan.net/tx/0x4b3e429dd7d7b6f9fdbae0c95152f5f719a60be932d31d041d79fcc9b1868d9b) |
 | 6 callback | CaseBoard.recordOutcome (status 3 human needed, spent 0) | 00:32:48 | Ethereum Sepolia | [`0xf63e3d6e82a7bf03166f691c83e82ee6e8ba39b95a0bb4566b0d527cb6de2f79`](https://sepolia.etherscan.io/tx/0xf63e3d6e82a7bf03166f691c83e82ee6e8ba39b95a0bb4566b0d527cb6de2f79) |
 | 7 operator cleanup | WatchdogRC.setCron(false) | 00:32:47 | Reactive Lasna | [`0x7000df2ae9daba510e7781ce7548aae146bb181693692a4dccd8b107127a4880`](https://lasna.reactscan.net/tx/0x7000df2ae9daba510e7781ce7548aae146bb181693692a4dccd8b107127a4880) |
@@ -107,8 +109,8 @@ which matches `cases(1).evidenceHash` on C's CaseBoard.
 
 ### Scenario A · Case 2 (2026-11-28)
 
-In this case the treatment was chosen by `gemini-3.5-flash-lite` from live Reactive MCP output, signed by the agent,
-and re-verified and executed by the reactive contract. Nobody typed the prescription.
+In this case `gemini-3.5-flash-lite` chose the treatment from live Reactive MCP output. The agent signed and posted
+the prescription automatically, and the reactive contract verified and executed it.
 
 <!-- ADDR:START -->
 | Contract | Address |
@@ -292,6 +294,15 @@ On the explorers, using the table above:
 
 ## Watch your own reactive contract
 
+| Who would use it | What it catches and how it responds | Estimated quiet cost per watchdog per day | What you need to connect it |
+|---|---|---|---|
+| Lasna teams that want bounded automatic recovery | A stalled patient with `IN_DEBT_BLOCKED` or `LOW_RESERVES` may qualify for `TOP_UP`. [A case 2](#scenario-a--case-2-2026-11-28) refilled a debt-blocked patient. | Cron100: 12.69 lREACT. Cron1000: 1.27 lREACT. | Identify the Lasna patient and its input and success events. Edit the watchdog's two `topic0` declarations, deploy and fund a dedicated WatchdogRC and CaseBoard, and configure the agent. |
+| Lasna teams that need an operator to handle subscription faults | A filter or topic mismatch (`FILTER_MISMATCH` or `TOPIC0_MISMATCH`) can yield `PAGE_HUMAN`. [C case 1](#scenario-c--case-1-2026-11-30) recorded zero treatment spend. | Same quiet estimate. Event reactions and callbacks cost extra. | Use the same deployment steps. Set `PER_CASE_CAP=0` for a watchdog that only pages. |
+| Lasna on-call teams that need a diagnosis tied to a case | A `FILTER_MISMATCH` can be escalated with a model-written note. [C-note case 1](#scenario-c-note--case-1-2026-12-01) records the note in the signed evidence. | Same quiet estimate. Model calls cost extra if billed. | Run the agent in dry-run mode to verify the input and success signals before enabling signed prescriptions. |
+
+The quiet estimates assume 1 s blocks. The cost and detection trade-off by cadence is in the
+[daily cost breakdown](#daily-monitoring-cost-on-lasna).
+
 Use an existing Lasna patient when each watched input produces one observable success event. The target RC can
 keep its existing bytecode if it already has those signals. A workflow with no observable success event needs
 one added to the callback receiver, or a different progress signal in the watchdog. The current counter design
@@ -456,6 +467,7 @@ Use `c-note` in the deployment path and scenario variable for the C-note run.
 ## Limits
 
 - Three testnet deployments cover four cases across two demo patients and two failure modes, debt and a wrong topic.
+- The C-note diagnosis describes the mismatch in general terms and omits both actual `topic0` values.
 - The model runs off-chain. The chain can prove who signed, what was signed and that the limits held; it cannot
   prove that the published evidence file is what the model really saw. The file is public and hashed into the
   signature so anyone can re-run the same input.
