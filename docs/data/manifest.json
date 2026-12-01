@@ -1,5 +1,5 @@
 {
-  "builtAt": "2026-11-30T11:24:36.556Z",
+  "builtAt": "2026-12-01T00:38:25.386Z",
   "deployments": [
     {
       "scenario": "a",
@@ -9,6 +9,11 @@
     {
       "scenario": "c",
       "dataDir": "c",
+      "featuredCase": 1
+    },
+    {
+      "scenario": "c-note",
+      "dataDir": "c-note",
       "featuredCase": 1
     }
   ],
@@ -33,6 +38,13 @@
       "evidence": "cases/c/1.json",
       "receipt": "cases/c/1.receipt.json",
       "agentLog": "cases/c/agent_caseC.log"
+    },
+    {
+      "scenario": "c-note",
+      "id": 1,
+      "evidence": "cases/c-note/1.json",
+      "receipt": "cases/c-note/1.receipt.json",
+      "agentLog": null
     }
   ]
 }

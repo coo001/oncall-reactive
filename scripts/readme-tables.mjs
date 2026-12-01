@@ -1,13 +1,19 @@
 // Rewrites a deployment's address and loop tables from its collected chain data.
 //   CASE=2 node scripts/readme-tables.mjs
 //   SCENARIO=c node scripts/readme-tables.mjs
+//   SCENARIO=c-note node scripts/readme-tables.mjs
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const isC = process.env.SCENARIO?.toLowerCase() === "c";
-const marker = isC ? "C-" : "";
-const j = JSON.parse(fs.readFileSync(path.join(root, "contracts/deployments", isC ? "c" : "", "txlog.json"), "utf8"));
+const scenario = (process.env.SCENARIO || "a").toLowerCase();
+const subdirs = { a: "", c: "c", "c-note": "c-note" };
+if (!Object.hasOwn(subdirs, scenario)) throw new Error("unknown scenario: " + scenario);
+const subdir = subdirs[scenario];
+const isC = scenario !== "a";
+const marker = subdir ? subdir.toUpperCase() + "-" : "";
+const readJson = (...parts) => JSON.parse(fs.readFileSync(path.join(root, ...parts), "utf8"));
+const j = readJson("contracts/deployments", subdir, "txlog.json");
 const id = Number(process.env.CASE || (isC ? 1 : 2));
 const r = j.rows;
 const ex = { 11155111: "https://sepolia.etherscan.io/", 5318007: "https://lasna.reactscan.net/" };
@@ -25,7 +31,10 @@ const addr = [
 ].join("\n");
 const opened = mine("CaseOpened");
 const pings = /pings (\d+)/.exec(opened.detail)[1];
-const lost = need(r.find((x) => x.event === "Ping" && x.detail === `n=${pings}`), "unanswered Ping");
+const evidencePath = path.join(root, "cases", subdir, `${id}.json`);
+const evidence = fs.existsSync(evidencePath) ? JSON.parse(fs.readFileSync(evidencePath, "utf8")) : null;
+const pingTx = evidence?.mcp?.calls.find((call) => call.tool === "trace_origin_event")?.arguments?.txHash;
+const lost = need(r.find((x) => x.event === "Ping" && (pingTx ? x.tx.toLowerCase() === pingTx.toLowerCase() : x.detail === `n=${pings}`)), "unanswered Ping");
 const openTx = need([...r].reverse().find((x) => x.event === "CallbackRequest" && /WatchdogRC/.test(x.contract) && x.time <= opened.time), "open reaction");
 const rx = mine("Prescription");
 const code = rx.detail.split(", ")[1];
@@ -33,7 +42,9 @@ const reason = isC ? "PAGED_NO_SPEND" : "TOPPED_UP";
 const outcomeRow = (event) => need(r.find((x) => x.event === event && x.detail.startsWith(`case ${id},`) && x.detail.split(", ")[2] === reason), event);
 const verdict = outcomeRow("Verdict");
 const outcome = outcomeRow("Outcome");
-const by = process.env.RX_BY || "The agent posts the prescription the model chose";
+const by = process.env.RX_BY || (scenario === "c-note"
+  ? "The operator posts the model's prescription after checking the agent's preview"
+  : "The agent posts the prescription the model chose");
 const steps = [
   ["1 origin event", `Ping ${lost.detail} on DemoOrigin. ${isC ? "The patient's topic filter misses the event" : "The patient is in debt, so nobody answers"}`, lost],
   ["2 reactive tx", `WatchdogRC Cron100 tick: a Ping unanswered for 180 s, opens case ${id} and requests a callback`, openTx],
@@ -43,7 +54,7 @@ const steps = [
   ["6 callback", isC ? "CaseBoard.recordOutcome (status 3 human needed, spent 0)" : "CaseBoard.recordOutcome (status 2 treated, spent 0.05)", outcome],
 ];
 if (isC) {
-  const cronOff = need(r.find((x) => x.event === "Watching" && x.time > outcome.time), "Cron off");
+  const cronOff = need(r.find((x) => x.event === "Watching" && x.block > verdict.block), "Cron off");
   steps.push(["7 operator cleanup", "WatchdogRC.setCron(false)", cronOff]);
 } else {
   const ping2 = need(r.find((x) => x.event === "Ping" && x.time >= verdict.time), "Ping after refill");

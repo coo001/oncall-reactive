@@ -11,12 +11,58 @@ Track: Reactive Meets AI. Network: Reactive Lasna (5318007) with Ethereum Sepoli
 **Demo video (2:46):** https://youtu.be/6zmNrmlDGjM · **Live dashboard:** https://coo001.github.io/oncall-reactive/
 Dashboard: https://coo001.github.io/oncall-reactive/ (source [`docs/`](docs/index.html)) (static, reads the case files in this repository and checks them against Sepolia from your browser).
 
-## For judges · Two model decisions on testnet
+## For judges · Three model decisions on testnet
 
 | Run | Reactive MCP diagnosis | Model prescription | Recorded outcome |
 |---|---|---|---|
+| [Scenario C-note · Case 1](#scenario-c-note--case-1-2026-12-01) | `FILTER_MISMATCH`, with the first model-written operator note | `PAGE_HUMAN`, 0 lREACT | `PAGED_NO_SPEND`, human needed, 0 lREACT spent on treatment |
 | [Scenario A · Case 2](#scenario-a--case-2-2026-11-28) | `IN_DEBT_BLOCKED` | `TOP_UP`, 0.05 lREACT | `TOPPED_UP`, recovered in 70 s |
 | [Scenario C · Case 1](#scenario-c--case-1-2026-11-30) | `FILTER_MISMATCH` | `PAGE_HUMAN`, 0 lREACT | `PAGED_NO_SPEND`, human needed, 0 lREACT spent on treatment |
+
+### Scenario C-note · Case 1 (2026-12-01)
+
+This Ethereum Sepolia and Reactive Lasna testnet run reused C's patient and Ping/Pong contracts and deployed
+a new CaseBoard and WatchdogRC. The operator checked the agent's preview and posted the signed prescription
+chosen by `gemini-3.5-flash-lite` in one call with a proven MCP `FILTER_MISMATCH`. The guard accepted
+`PAGE_HUMAN` with amount 0. The watchdog emitted `PAGED_NO_SPEND`, and the new board recorded status 3
+(human needed) and `spent = 0`.
+
+**Model diagnosis** (`humanNoteSource: model`)
+
+> Filter mismatch found where topic0 does not match the origin log signature. Correct the topic0 filter value and verify with a fresh event.
+
+<!-- C-NOTE-ADDR:START -->
+| Contract | Address |
+|---|---|
+| WatchdogRC (reactive, Lasna) | [`0x5666bb0D34B59c3468a4aC3Ee7464FD1300CaAE1`](https://lasna.reactscan.net/address/0x5666bb0D34B59c3468a4aC3Ee7464FD1300CaAE1) |
+| PatientRC (reactive, Lasna, the contract being watched) | [`0x8070Bf610852e3ecC9d3EFc94B04595EFE262D6F`](https://lasna.reactscan.net/address/0x8070Bf610852e3ecC9d3EFc94B04595EFE262D6F) |
+| CaseBoard (callback target, Sepolia) | [`0xE14419889Ec55c7C194AD965Bdf70c863089e7BB`](https://sepolia.etherscan.io/address/0xE14419889Ec55c7C194AD965Bdf70c863089e7BB) |
+| DemoOrigin (emits Ping, Sepolia) | [`0x4dd2D3f587832E01907b61CB0Af1aCebf25129Df`](https://sepolia.etherscan.io/address/0x4dd2D3f587832E01907b61CB0Af1aCebf25129Df) |
+| DemoDest (receives the Pong callback, Sepolia) | [`0xdE355C0717F5402e54869D1e5D4b82EAAaDa9A66`](https://sepolia.etherscan.io/address/0xdE355C0717F5402e54869D1e5D4b82EAAaDa9A66) |
+<!-- C-NOTE-ADDR:END -->
+
+<!-- C-NOTE-STEPS:START -->
+| Step | What happened | Time (UTC) | Chain | Transaction |
+|---|---|---|---|---|
+| 1 origin event | Ping n=2 on DemoOrigin. The patient's topic filter misses the event | 00:27:48 | Ethereum Sepolia | [`0x3922ab59b8132d714ad8057fcd68231ae8cbff8adb62207122cddb6046b0595b`](https://sepolia.etherscan.io/tx/0x3922ab59b8132d714ad8057fcd68231ae8cbff8adb62207122cddb6046b0595b) |
+| 2 reactive tx | WatchdogRC Cron100 tick: a Ping unanswered for 180 s, opens case 1 and requests a callback | 00:31:44 | Reactive Lasna | [`0x56c5f10c19f32a81743106c710eb784e9588deb7694fb4e1f4035f8fe91eecf4`](https://lasna.reactscan.net/tx/0x56c5f10c19f32a81743106c710eb784e9588deb7694fb4e1f4035f8fe91eecf4) |
+| 3 callback | CaseBoard.openCase lands on Sepolia (CaseOpened) | 00:32:00 | Ethereum Sepolia | [`0x1b84d46c75891acb12cb0297db5487400c17574f21bd686d3c8a32aa5573cafe`](https://sepolia.etherscan.io/tx/0x1b84d46c75891acb12cb0297db5487400c17574f21bd686d3c8a32aa5573cafe) |
+| 4 prescription | The operator posts the model's prescription after checking the agent's preview: CaseBoard.submitRx (FILTER_MISMATCH, PAGE_HUMAN, 0 lREACT) | 00:32:36 | Ethereum Sepolia | [`0x7d668356a5cc5f87ed8df0a0893e89f28b11e37d98333d44dc192b04238e9cbe`](https://sepolia.etherscan.io/tx/0x7d668356a5cc5f87ed8df0a0893e89f28b11e37d98333d44dc192b04238e9cbe) |
+| 5 reactive tx | WatchdogRC verifies the prescription and emits PAGED_NO_SPEND, spent 0 | 00:32:35 | Reactive Lasna | [`0x4b3e429dd7d7b6f9fdbae0c95152f5f719a60be932d31d041d79fcc9b1868d9b`](https://lasna.reactscan.net/tx/0x4b3e429dd7d7b6f9fdbae0c95152f5f719a60be932d31d041d79fcc9b1868d9b) |
+| 6 callback | CaseBoard.recordOutcome (status 3 human needed, spent 0) | 00:32:48 | Ethereum Sepolia | [`0xf63e3d6e82a7bf03166f691c83e82ee6e8ba39b95a0bb4566b0d527cb6de2f79`](https://sepolia.etherscan.io/tx/0xf63e3d6e82a7bf03166f691c83e82ee6e8ba39b95a0bb4566b0d527cb6de2f79) |
+| 7 operator cleanup | WatchdogRC.setCron(false) | 00:32:47 | Reactive Lasna | [`0x7000df2ae9daba510e7781ce7548aae146bb181693692a4dccd8b107127a4880`](https://lasna.reactscan.net/tx/0x7000df2ae9daba510e7781ce7548aae146bb181693692a4dccd8b107127a4880) |
+<!-- C-NOTE-STEPS:END -->
+
+The UTC times are block timestamps from each chain. The Lasna verdict was triggered by the Sepolia
+prescription even though the Lasna block's timestamp is one second earlier. The operator switched off Cron
+after the Lasna verdict and before the Sepolia outcome callback.
+
+[Chain event log](contracts/deployments/c-note/txlog.md) · [Deployment and transaction receipts](contracts/deployments/c-note/) ·
+[Evidence](cases/c-note/1.json) · [Evidence receipt](cases/c-note/1.receipt.json).
+The evidence file's keccak256 is `0xb5e873b50aa01a76c1a1fd6627bb840ae57ad60f1cc8e4c49a00ece489ebc2ab`.
+It matches the signed prescription and `cases(1).evidenceHash` on the C-note board. The original run files
+were written to `contracts/rehearsal/c-human-note/` and the published testnet record is under
+`contracts/deployments/c-note/` and `cases/c-note/`.
 
 ### Scenario C · Case 1 (2026-11-30)
 
@@ -138,13 +184,15 @@ All 46 collected events of both runs in time order, generated from chain logs by
 
 ### Verified Sepolia sources
 
-All six deployments returned `exact_match` from `forge verify-contract --verifier sourcify`. Each result links to the verification job.
+Sourcify reports `exact_match` for seven unique Sepolia contracts. For C-note's CaseBoard,
+`forge verify-contract --verifier sourcify` reported that it was already verified. Sourcify's record
+confirms exact matches for both creation and runtime bytecode.
 
-| Contract | Scenario A | Scenario C |
-|---|---|---|
-| CaseBoard | [Exact match](https://sourcify.dev/server/verify-ui/jobs/c8a19dcf-f157-4ee8-b2f5-90634b2d2fcc) | [Exact match](https://sourcify.dev/server/verify-ui/jobs/243724dd-8ed4-4abe-aab0-ea0bd9faaa93) |
-| DemoOrigin | [Exact match](https://sourcify.dev/server/verify-ui/jobs/d38eeb7c-27e9-4dde-aa98-9454ba1cfbcf) | [Exact match](https://sourcify.dev/server/verify-ui/jobs/16e0993e-48df-43e5-acb9-ce1b0d5275fe) |
-| DemoDest | [Exact match](https://sourcify.dev/server/verify-ui/jobs/9975c902-1567-4331-b21c-786bc27dcd0b) | [Exact match](https://sourcify.dev/server/verify-ui/jobs/cfd812f6-b759-460e-a5fe-61f2d32ccac5) |
+| Contract | Scenario A | Scenario C | Scenario C-note |
+|---|---|---|---|
+| CaseBoard | [Exact match](https://sourcify.dev/server/verify-ui/jobs/c8a19dcf-f157-4ee8-b2f5-90634b2d2fcc) | [Exact match](https://sourcify.dev/server/verify-ui/jobs/243724dd-8ed4-4abe-aab0-ea0bd9faaa93) | [Exact match](https://sourcify.dev/server/v2/contract/11155111/0xE14419889Ec55c7C194AD965Bdf70c863089e7BB?fields=deployment) |
+| DemoOrigin | [Exact match](https://sourcify.dev/server/verify-ui/jobs/d38eeb7c-27e9-4dde-aa98-9454ba1cfbcf) | [Exact match](https://sourcify.dev/server/verify-ui/jobs/16e0993e-48df-43e5-acb9-ce1b0d5275fe) | Reuses C's DemoOrigin |
+| DemoDest | [Exact match](https://sourcify.dev/server/verify-ui/jobs/9975c902-1567-4331-b21c-786bc27dcd0b) | [Exact match](https://sourcify.dev/server/verify-ui/jobs/cfd812f6-b759-460e-a5fe-61f2d32ccac5) | Reuses C's DemoDest |
 
 ## How it works
 
@@ -192,7 +240,7 @@ For a wrong-topic subscription, it sees both the configured filter and the obser
 path fails and `ALLOW_RULES=1`, the rule table chooses the treatment and a fixed message gives the operator a
 next step. A guard refusal uses a safety-check message. The evidence file identifies the note's source, and its
 keccak256 binds the note to the signed prescription. The dashboard shows the note at the top of the selected
-case. The archived testnet cases predate this field and the dashboard marks it absent.
+case. The earlier A and C cases predate this field. C-note is the first testnet case with a model-written note.
 
 - The reactive contract does the work: it detects the stall, keeps the case state, verifies the prescription and
   moves the money. The agent only signs a request. It holds no funds and cannot exceed 0.1 lREACT per case,
@@ -371,6 +419,7 @@ LinkBoard on Sepolia). Addresses are written to `contracts/deployments/`. After 
 `ORIGIN_RPC=<sepolia rpc> node scripts/collect.mjs` rebuilds the event log from chain data and
 `CASE=<id> node scripts/readme-tables.mjs` rewrites the scenario A tables. For C, set
 `DEPLOYMENTS_DIR=contracts/deployments/c` when collecting, then use `SCENARIO=c node scripts/readme-tables.mjs`.
+Use `c-note` in the deployment path and scenario variable for the C-note run.
 
 | Path | What it is |
 |---|---|
@@ -388,14 +437,16 @@ LinkBoard on Sepolia). Addresses are written to `contracts/deployments/`. After 
 | Claim | How it was checked |
 |---|---|
 | Contracts behave as specified (caps, cooldown, replay, expiry, wrong signer, wrong chain) | `forge test`, 21 tests with a mock system contract |
-| Full loop on real testnets, including depositTo from inside react() | Cases 1 and 2, 2026-11-28, hashes in the log |
-| A model making the decision on a live case, executed by the reactive contract | A case 2 and C case 1, one model call per signed prescription |
-| Evidence hash on the board equals the published file | `cast keccak` and `cases(2)` on A's board or `cases(1)` on C's board, also in the dashboard |
+| Full loop on real testnets, including depositTo from inside react() | Scenario A cases 1 and 2, hashes in the scenario A log |
+| A model making the decision on a live case, executed by the reactive contract | A case 2, C case 1, and C-note case 1. One model call per signed prescription |
+| Evidence hash on the board equals the published file | `cast keccak` and the matching board's `cases(id)`. The dashboard runs the same comparison |
 | Agent refuses to sign without MCP or without a model | `scripts/rehearse-agent.sh` on local forks (steps 2a, 2b) |
 | Guard stops an invented code and an over-cap amount | same rehearsal (2c), with a canned reply, not a model |
-| Operator diagnosis is hashed with the evidence, rule text covers a failed model, and a guard refusal replaces unsafe advice | `node --test`, agent dry-runs with recorded MCP inputs and stubbed replies |
-| Fallback rule table tops up on a funding finding and pages a human on a filter mismatch | `node --test`, including both model-decided testnet inputs |
-| Model picks PAGE_HUMAN for a wrong-topic patient and the watchdog spends 0 on treatment | Scenario C above, Lasna `PAGED_NO_SPEND` and Sepolia `Outcome` |
+| Model-written operator diagnosis is hashed into a signed testnet prescription | C-note case 1, `humanNoteSource: model` and matching evidence hash on Sepolia |
+| Rule text covers a failed model and a guard refusal replaces unsafe advice | `node --test`, agent dry-runs with recorded MCP inputs and stubbed replies |
+| Fallback rule table tops up on a funding finding and pages a human on a filter mismatch | `node --test`, including the original model-decided A and C inputs |
+| Model picks PAGE_HUMAN for a wrong-topic patient and the watchdog spends 0 on treatment | C and C-note, Lasna `PAGED_NO_SPEND` and Sepolia `Outcome` |
+| Sepolia source verification | Seven unique contracts with Sourcify `exact_match`, including C-note's new CaseBoard |
 | On-chain refusals (bad signer, over cap, cooldown) on testnet | not done on testnet yet, covered by `forge test` only |
 
 ## Known issues and fixes
@@ -404,7 +455,7 @@ LinkBoard on Sepolia). Addresses are written to `contracts/deployments/`. After 
 
 ## Limits
 
-- Two demo deployments cover three testnet cases and two failure modes, debt and a wrong topic.
+- Three testnet deployments cover four cases across two demo patients and two failure modes, debt and a wrong topic.
 - The model runs off-chain. The chain can prove who signed, what was signed and that the limits held; it cannot
   prove that the published evidence file is what the model really saw. The file is public and hashed into the
   signature so anyone can re-run the same input.

@@ -32,7 +32,7 @@ function describe(r) {
   if (r.event === "CallbackRequest" && /PatientRC/.test(who)) return ["PatientRC reacted", "requests the Pong callback"];
   if (r.event === "CallbackRequest" && /WatchdogRC/.test(who)) return ["WatchdogRC reacted", "requests a callback to CaseBoard"];
   if (r.event === "CaseOpened") return ["Callback delivered: case opened", r.detail];
-  if (r.event === "Prescription") return ["Agent posted a signed prescription", r.detail.replace(/amount (\d+)/, (_, w) => "amount " + react(w) + " lREACT").replace("action 1", "TOP_UP").replace("action 3", "PAGE_HUMAN")];
+  if (r.event === "Prescription") return ["Signed prescription posted", r.detail.replace(/amount (\d+)/, (_, w) => "amount " + react(w) + " lREACT").replace("action 1", "TOP_UP").replace("action 3", "PAGE_HUMAN")];
   if (r.event === "Verdict") return ["WatchdogRC verified and acted", r.detail.replace(/spent (\d+)/, (_, w) => "spent " + react(w) + " lREACT")];
   if (r.event === "Outcome") return ["Callback delivered: outcome recorded", r.detail.replace(/spent (\d+)/, (_, w) => "spent " + react(w) + " lREACT")];
   if (r.event === "CaseClosed") return ["Callback delivered: case closed", r.detail];
@@ -41,12 +41,13 @@ function describe(r) {
 }
 
 // Keep the case in its own deployment, from the unanswered Ping to recovery or escalation.
-function sliceCase(rows, id) {
+function sliceCase(rows, id, evidence) {
   const isCase = (r) => r.detail.startsWith(`case ${id},`);
   const open = rows.findIndex((r) => r.event === "CaseOpened" && isCase(r));
   if (open < 0) return null;
   const pings = Number(/pings (\d+)/.exec(rows[open].detail)[1]);
-  let a = rows.findIndex((r) => r.event === "Ping" && r.detail === `n=${pings}`);
+  const pingTx = evidence.mcp?.calls.find((call) => call.tool === "trace_origin_event")?.arguments?.txHash;
+  let a = rows.findIndex((r) => r.event === "Ping" && (pingTx ? r.tx.toLowerCase() === pingTx.toLowerCase() : r.detail === `n=${pings}`));
   if (a < 0 || a > open) a = open;
   const closed = rows.findIndex((r) => r.event === "CaseClosed" && isCase(r));
   const paged = rows.findIndex((r) => r.event === "Outcome" && isCase(r) && r.detail.includes(", status 3,"));
@@ -74,7 +75,12 @@ function renderTimeline(sl) {
     const cell = `<div class="ev ${cls}"><b>${esc(title)}</b><span>${esc(sub)}</span>${txLink(r.chainId, r.tx)}</div>`;
     h += `<div class="t">${clock(r.time)}</div>` + (cls === "sep" ? `<div>${cell}</div><div></div>` : `<div></div><div>${cell}</div>`);
   }
-  return h + "</div>";
+  const prescription = sl.rows.find((r) => r.event === "Prescription");
+  const verdict = sl.rows.find((r) => r.event === "Verdict");
+  const clockNote = prescription && verdict && verdict.time < prescription.time
+    ? '<p class="small">Times come from each chain’s blocks. The Lasna verdict was triggered by the Sepolia prescription.</p>'
+    : "";
+  return clockNote + h + "</div>";
 }
 
 function renderDecision(ev) {
@@ -100,7 +106,8 @@ function renderDecision(ev) {
     <dt>result</dt><dd><span class="tag ${v.final.guard === "ok" ? "ok" : "bad"}">${esc(v.final.guard)}</span> <span class="mono">${esc(v.final.action)} ${esc(v.final.code)}</span>, ${react(v.final.amountWei)} lREACT</dd>${rule}</dl></div>`;
 }
 
-const caseLabel = (c) => `Scenario ${c.scenario.toUpperCase()} · Case ${c.id}`;
+const scenarioLabel = (scenario) => `Scenario ${scenario === "c-note" ? "C-note" : scenario.toUpperCase()}`;
+const caseLabel = (c) => `${scenarioLabel(c.scenario)} · Case ${c.id}`;
 const caseKey = (c) => `${c.scenario}-${c.id}`;
 
 function renderDiagnosis(c) {
@@ -110,7 +117,7 @@ function renderDiagnosis(c) {
   return `<section class="box diagnosis" aria-live="polite">
     <h2>${caseLabel(c)} · What went wrong</h2>
     ${fault ? `<p class="fault">${esc(fault)}</p>` : ""}
-    ${humanNote ? `<p><strong>${label}</strong> ${esc(humanNote)}</p>` : `<p class="small">This testnet case predates operator notes. Its evidence file has no humanNote.</p>`}
+    ${humanNote ? `<p><strong>${label}</strong> ${esc(humanNote)}</p>` : `<p class="small">The earlier A and C cases predate operator notes. C-note is the first testnet case with a humanNote.</p>`}
   </section>`;
 }
 
@@ -125,7 +132,7 @@ function showCase(c) {
     <div class="box"><h3>${c.evidence.engine ? "4. " : ""}Check the evidence file against the chain</h3>
       <dl class="kv"><dt>file</dt><dd><a href="data/${c.meta.evidence}" target="_blank" rel="noopener">${c.meta.evidence}</a>${c.meta.agentLog ? ` · <a href="data/${c.meta.agentLog}" target="_blank" rel="noopener">agent log</a>` : ""}</dd>
       <dt>keccak256 of the file</dt><dd class="mono">${c.fileHash}</dd>
-      ${receipt ? `<dt>hash the agent signed</dt><dd class="mono">${esc(receipt.evidenceHash)}</dd>` : ""}
+      ${receipt ? `<dt>hash in the signed prescription</dt><dd class="mono">${esc(receipt.evidenceHash)}</dd>` : ""}
       <dt>CaseBoard</dt><dd>${addrLink(c.run.origin.chainId, c.run.origin.caseBoard)}</dd>
       <dt>on CaseBoard now</dt><dd id="live" class="mono mute">not read yet</dd></dl>
       <p style="margin:10px 0 0"><button class="act" id="check">Read cases(${c.id}) from Sepolia</button> <span class="small">read-only eth_call to a public RPC, from your browser</span></p></div>
@@ -155,7 +162,7 @@ async function main() {
     return { ...run, origin, reactive, txlog };
   }));
   const byScenario = new Map(runs.map((run) => [run.scenario, run]));
-  $("addr").innerHTML = `<tr><th>Contract</th><th>Chain</th>${runs.map((run) => `<th>Scenario ${run.scenario.toUpperCase()}</th>`).join("")}</tr>` + [
+  $("addr").innerHTML = `<tr><th>Contract</th><th>Chain</th>${runs.map((run) => `<th>${scenarioLabel(run.scenario)}</th>`).join("")}</tr>` + [
     ["WatchdogRC", "reactive", "watchdogRC"],
     ["PatientRC", "reactive", "patientRC"],
     ["CaseBoard", "origin", "caseBoard"],
@@ -167,7 +174,7 @@ async function main() {
     const [bytes, receipt] = await Promise.all([getBytes(meta.evidence), meta.receipt ? getJson(meta.receipt) : null]);
     const evidence = JSON.parse(new TextDecoder().decode(bytes));
     const run = byScenario.get(meta.scenario);
-    return { id: meta.id, scenario: meta.scenario, run, meta, evidence, receipt, fileHash: keccak256(bytes), slice: sliceCase(run.txlog.rows, meta.id) };
+    return { id: meta.id, scenario: meta.scenario, run, meta, evidence, receipt, fileHash: keccak256(bytes), slice: sliceCase(run.txlog.rows, meta.id, evidence) };
   }));
   const featured = (c) => c.id === c.run.featuredCase;
   cases.sort((a, b) => Number(featured(b)) - Number(featured(a)) || a.scenario.localeCompare(b.scenario) || a.id - b.id);
@@ -177,7 +184,7 @@ async function main() {
     const by = ev.engine ? (ev.engine.kind === "llm" ? `model ${ev.engine.model}` : "rule table (model failed)") : "a person (wiring test)";
     const st = closed ? `<span class="tag ok">recovered</span>` : c.slice?.paged ? `<span class="tag warn">human needed</span>` : `<span class="tag warn">open</span>`;
     return `<button class="case" data-case="${caseKey(c)}" aria-pressed="false"><span class="n">${caseLabel(c)}</span> ${st}
-      ${FAULT[caseKey(c)] ? `<span class="case-fault">${esc(FAULT[caseKey(c)])}</span>` : ""}
+      ${ev.humanNote || FAULT[caseKey(c)] ? `<span class="case-fault">${esc(ev.humanNote || FAULT[caseKey(c)])}</span>` : ""}
       <dl><dt>decided by</dt><dd>${esc(by)}</dd><dt>diagnosis</dt><dd class="mono">${esc(fin.code)}</dd><dt>treatment</dt><dd><span class="mono">${esc(fin.action)}</span>, ${react(fin.amountWei)} lREACT</dd>
       ${closed ? `<dt>recovery</dt><dd>${esc(/recovery (\d+ s)/.exec(closed.detail)?.[1] || "")}, recorded on-chain</dd>` : ""}
       ${c.slice?.paged ? `<dt>outcome</dt><dd class="mono">${esc(c.slice.paged.detail.split(", ").slice(2).join(" · ").replace(/spent (\d+)/, (_, w) => `${react(w)} lREACT spent`))}</dd>` : ""}
@@ -185,13 +192,13 @@ async function main() {
   }).join("");
   for (const b of document.querySelectorAll(".case")) b.onclick = () => showCase(cases.find((c) => caseKey(c) === b.dataset.case));
   const query = new URLSearchParams(location.search);
-  const scenario = query.get("scenario")?.toLowerCase() || "a";
+  const scenario = query.get("scenario")?.toLowerCase() || "c-note";
   const want = Number(query.get("case") || byScenario.get(scenario)?.featuredCase);
   showCase(cases.find((c) => c.scenario === scenario && c.id === want) || cases[0]);
 
   const allRows = runs.flatMap((run) => run.txlog.rows.map((row) => ({ ...row, scenario: run.scenario }))).sort((a, b) => a.time - b.time);
   $("allrows").innerHTML = `<table><tr><th>#</th><th>UTC</th><th>Scenario</th><th>Chain</th><th>Contract</th><th>Event</th><th>Detail</th><th>Tx</th></tr>` + allRows.map((r, i) =>
-    `<tr><td class="mono">${i + 1}</td><td class="mono">${new Date(r.time * 1000).toISOString().slice(5, 19).replace("T", " ")}</td><td>${r.scenario.toUpperCase()}</td><td><span class="tag ${r.chainId === 5318007 ? "las" : "sep"}">${esc(r.chain)}</span></td><td>${esc(r.contract)}</td><td>${esc(r.event)}</td><td class="small">${esc(r.detail)}</td><td class="mono">${txLink(r.chainId, r.tx)}</td></tr>`).join("") + "</table>";
-  $("foot").innerHTML = `Data built ${esc(manifest.builtAt)} from Ethereum Sepolia and Reactive Lasna logs. ${runs.map((run) => `Scenario ${run.scenario.toUpperCase()} collected ${esc(run.txlog.collectedAt)}.`).join(" ")}`;
+    `<tr><td class="mono">${i + 1}</td><td class="mono">${new Date(r.time * 1000).toISOString().slice(5, 19).replace("T", " ")}</td><td>${scenarioLabel(r.scenario)}</td><td><span class="tag ${r.chainId === 5318007 ? "las" : "sep"}">${esc(r.chain)}</span></td><td>${esc(r.contract)}</td><td>${esc(r.event)}</td><td class="small">${esc(r.detail)}</td><td class="mono">${txLink(r.chainId, r.tx)}</td></tr>`).join("") + "</table>";
+  $("foot").innerHTML = `Data built ${esc(manifest.builtAt)} from Ethereum Sepolia and Reactive Lasna logs. ${runs.map((run) => `${scenarioLabel(run.scenario)} collected ${esc(run.txlog.collectedAt)}.`).join(" ")}`;
 }
 main().catch((e) => { $("detail").innerHTML = `<p class="bad">Could not load data: ${esc(e.message)}</p>`; });

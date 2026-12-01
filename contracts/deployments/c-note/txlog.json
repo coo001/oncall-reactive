@@ -1,0 +1,119 @@
+{
+  "collectedAt": "2026-12-01T00:33:01.277Z",
+  "origin": {
+    "block": 12246840,
+    "callbackProxy": "0xAa14d9Cd0f788Ca23d11805986C1d8bd035D23b4",
+    "caseBoard": "0xE14419889Ec55c7C194AD965Bdf70c863089e7BB",
+    "chainId": 11155111,
+    "demoDest": "0xdE355C0717F5402e54869D1e5D4b82EAAaDa9A66",
+    "demoOrigin": "0x4dd2D3f587832E01907b61CB0Af1aCebf25129Df",
+    "diagnoser": "0xba6dFcD2C3894F1E1b35B6d0C3aF116B0FAA0197"
+  },
+  "reactive": {
+    "block": 9655052,
+    "chainId": 5318007,
+    "patientRC": "0x8070Bf610852e3ecC9d3EFc94B04595EFE262D6F",
+    "watchdogRC": "0x5666bb0D34B59c3468a4aC3Ee7464FD1300CaAE1"
+  },
+  "rows": [
+    {
+      "time": 1796084851,
+      "chainId": 5318007,
+      "chain": "Reactive Lasna",
+      "contract": "WatchdogRC",
+      "event": "Watching",
+      "detail": "",
+      "block": 9655066,
+      "logIndex": 5,
+      "tx": "0xa18c25302dd1b7758d3397decac93743f74b2427f296bf9d398766932c7ed8a9"
+    },
+    {
+      "time": 1796084868,
+      "chainId": 11155111,
+      "chain": "Ethereum Sepolia",
+      "contract": "DemoOrigin",
+      "event": "Ping",
+      "detail": "n=2",
+      "block": 12246843,
+      "logIndex": 17,
+      "tx": "0x3922ab59b8132d714ad8057fcd68231ae8cbff8adb62207122cddb6046b0595b"
+    },
+    {
+      "time": 1796085104,
+      "chainId": 5318007,
+      "chain": "Reactive Lasna",
+      "contract": "System (for WatchdogRC)",
+      "event": "CallbackRequest",
+      "detail": "to chain 11155111, from 0x5666bb0d34b59c3468a4ac3ee7464fd1300caae1, recipient 0xe14419889ec55c7c194ad965bdf70c863089e7bb",
+      "block": 9655301,
+      "logIndex": 3,
+      "tx": "0x56c5f10c19f32a81743106c710eb784e9588deb7694fb4e1f4035f8fe91eecf4"
+    },
+    {
+      "time": 1796085120,
+      "chainId": 11155111,
+      "chain": "Ethereum Sepolia",
+      "contract": "CaseBoard",
+      "event": "CaseOpened",
+      "detail": "case 1, pings 1, pongs 0",
+      "block": 12246862,
+      "logIndex": 407,
+      "tx": "0x1b84d46c75891acb12cb0297db5487400c17574f21bd686d3c8a32aa5573cafe"
+    },
+    {
+      "time": 1796085155,
+      "chainId": 5318007,
+      "chain": "Reactive Lasna",
+      "contract": "WatchdogRC",
+      "event": "Verdict",
+      "detail": "case 1, status 3, PAGED_NO_SPEND, spent 0",
+      "block": 9655348,
+      "logIndex": 1,
+      "tx": "0x4b3e429dd7d7b6f9fdbae0c95152f5f719a60be932d31d041d79fcc9b1868d9b"
+    },
+    {
+      "time": 1796085155,
+      "chainId": 5318007,
+      "chain": "Reactive Lasna",
+      "contract": "System (for WatchdogRC)",
+      "event": "CallbackRequest",
+      "detail": "to chain 11155111, from 0x5666bb0d34b59c3468a4ac3ee7464fd1300caae1, recipient 0xe14419889ec55c7c194ad965bdf70c863089e7bb",
+      "block": 9655348,
+      "logIndex": 2,
+      "tx": "0x4b3e429dd7d7b6f9fdbae0c95152f5f719a60be932d31d041d79fcc9b1868d9b"
+    },
+    {
+      "time": 1796085156,
+      "chainId": 11155111,
+      "chain": "Ethereum Sepolia",
+      "contract": "CaseBoard",
+      "event": "Prescription",
+      "detail": "case 1, FILTER_MISMATCH, action 3, amount 0",
+      "block": 12246865,
+      "logIndex": 456,
+      "tx": "0x7d668356a5cc5f87ed8df0a0893e89f28b11e37d98333d44dc192b04238e9cbe"
+    },
+    {
+      "time": 1796085167,
+      "chainId": 5318007,
+      "chain": "Reactive Lasna",
+      "contract": "WatchdogRC",
+      "event": "Watching",
+      "detail": "",
+      "block": 9655359,
+      "logIndex": 2,
+      "tx": "0x7000df2ae9daba510e7781ce7548aae146bb181693692a4dccd8b107127a4880"
+    },
+    {
+      "time": 1796085168,
+      "chainId": 11155111,
+      "chain": "Ethereum Sepolia",
+      "contract": "CaseBoard",
+      "event": "Outcome",
+      "detail": "case 1, status 3, PAGED_NO_SPEND, spent 0",
+      "block": 12246866,
+      "logIndex": 235,
+      "tx": "0xf63e3d6e82a7bf03166f691c83e82ee6e8ba39b95a0bb4566b0d527cb6de2f79"
+    }
+  ]
+}

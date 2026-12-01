@@ -12,6 +12,7 @@ const manifest = { builtAt: new Date().toISOString(), deployments: [], cases: []
 for (const { scenario, subdir, featuredCase } of [
   { scenario: "a", subdir: "", featuredCase: 2 },
   { scenario: "c", subdir: "c", featuredCase: 1 },
+  { scenario: "c-note", subdir: "c-note", featuredCase: 1 },
 ]) {
   const casesDir = path.posix.join("cases", subdir);
   const deploymentDir = path.posix.join("contracts/deployments", subdir);

@@ -1,0 +1,11 @@
+| # | time (UTC) | +s | chain | contract | event | detail | tx |
+|---|---|---|---|---|---|---|---|
+| 1 | 2026-12-01T00:27:31Z | 0 | Reactive Lasna | WatchdogRC | Watching |  | [0xa18c2530…](https://lasna.reactscan.net/tx/0xa18c25302dd1b7758d3397decac93743f74b2427f296bf9d398766932c7ed8a9) |
+| 2 | 2026-12-01T00:27:48Z | 17 | Ethereum Sepolia | DemoOrigin | Ping | n=2 | [0x3922ab59…](https://sepolia.etherscan.io/tx/0x3922ab59b8132d714ad8057fcd68231ae8cbff8adb62207122cddb6046b0595b) |
+| 3 | 2026-12-01T00:31:44Z | 253 | Reactive Lasna | System (for WatchdogRC) | CallbackRequest | to chain 11155111, from 0x5666bb0d34b59c3468a4ac3ee7464fd1300caae1, recipient 0xe14419889ec55c7c194ad965bdf70c863089e7bb | [0x56c5f10c…](https://lasna.reactscan.net/tx/0x56c5f10c19f32a81743106c710eb784e9588deb7694fb4e1f4035f8fe91eecf4) |
+| 4 | 2026-12-01T00:32:00Z | 269 | Ethereum Sepolia | CaseBoard | CaseOpened | case 1, pings 1, pongs 0 | [0x1b84d46c…](https://sepolia.etherscan.io/tx/0x1b84d46c75891acb12cb0297db5487400c17574f21bd686d3c8a32aa5573cafe) |
+| 5 | 2026-12-01T00:32:35Z | 304 | Reactive Lasna | WatchdogRC | Verdict | case 1, status 3, PAGED_NO_SPEND, spent 0 | [0x4b3e429d…](https://lasna.reactscan.net/tx/0x4b3e429dd7d7b6f9fdbae0c95152f5f719a60be932d31d041d79fcc9b1868d9b) |
+| 6 | 2026-12-01T00:32:35Z | 304 | Reactive Lasna | System (for WatchdogRC) | CallbackRequest | to chain 11155111, from 0x5666bb0d34b59c3468a4ac3ee7464fd1300caae1, recipient 0xe14419889ec55c7c194ad965bdf70c863089e7bb | [0x4b3e429d…](https://lasna.reactscan.net/tx/0x4b3e429dd7d7b6f9fdbae0c95152f5f719a60be932d31d041d79fcc9b1868d9b) |
+| 7 | 2026-12-01T00:32:36Z | 305 | Ethereum Sepolia | CaseBoard | Prescription | case 1, FILTER_MISMATCH, action 3, amount 0 | [0x7d668356…](https://sepolia.etherscan.io/tx/0x7d668356a5cc5f87ed8df0a0893e89f28b11e37d98333d44dc192b04238e9cbe) |
+| 8 | 2026-12-01T00:32:47Z | 316 | Reactive Lasna | WatchdogRC | Watching |  | [0x7000df2a…](https://lasna.reactscan.net/tx/0x7000df2ae9daba510e7781ce7548aae146bb181693692a4dccd8b107127a4880) |
+| 9 | 2026-12-01T00:32:48Z | 317 | Ethereum Sepolia | CaseBoard | Outcome | case 1, status 3, PAGED_NO_SPEND, spent 0 | [0xf63e3d6e…](https://sepolia.etherscan.io/tx/0xf63e3d6e82a7bf03166f691c83e82ee6e8ba39b95a0bb4566b0d527cb6de2f79) |
